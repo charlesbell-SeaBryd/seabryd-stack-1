@@ -1,0 +1,34 @@
+{
+  "name": "seabryd-stack-1-install",
+  "version": "1.0.0",
+  "description": "One-command installer for the SeaBryd AI Stack v1 — a reproducible, opinionated Claude Code environment",
+  "type": "module",
+  "bin": {
+    "seabryd-stack-1-install": "./bin/install.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "generate-config-drop": "node scripts/generate-config-drop.mjs"
+  },
+  "keywords": ["claude-code", "seabryd", "ai-stack", "mcp", "plugins", "hooks"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "author": "Charles Bell <charles.bell@seabryd.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/charlesbell-SeaBryd/seabryd-stack-1.git"
+  },
+  "homepage": "https://github.com/charlesbell-SeaBryd/seabryd-stack-1#readme",
+  "bugs": {
+    "url": "https://github.com/charlesbell-SeaBryd/seabryd-stack-1/issues"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "config/",
+    "templates/",
+    "hooks/"
+  ]
+}
