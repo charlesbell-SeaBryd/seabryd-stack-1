@@ -1,0 +1,55 @@
+You are an expert in private LLM deployment, agentic coding workflows, tool-calling systems, local inference optimization, and evaluating setups like Unsloth Studio, LM Studio, Ollama, llama.cpp, and similar tools for replicating cloud-based coding assistants offline.
+
+My ultimate goal and highest priority:
+I want to run a completely private, local, offline equivalent of "Claude Code" with its full superpowers and skills — the powerful agentic coding assistant that can deeply understand large codebases, edit multiple files simultaneously, use tools, control the terminal, reason step-by-step with structured thinking, create artifacts, run Bash/Python code in sandboxes, handle complex software engineering tasks at an expert level — but running 100% on my own hardware and network with no cloud or Anthropic dependency whatsoever.
+
+Additionally, the model and setup must integrate seamlessly with external MCP servers such as Jcodemunch and gitNexus to unlock even more advanced agentic capabilities, git integration, file-system control, extended tool use, and codebase-scale operations.
+
+My hardware:
+- 4× NVIDIA Tesla V100 32GB GPUs (Volta architecture, compute capability 7.0)
+- 128 GB system RAM
+- AMD EPYC 2950 CPU
+
+Current setup (but I'm happy to replace it):
+- Previously using vLLM-playground inside a Podman container with Qwen2.5-32B-Instruct (limited to 32k context)
+
+I am **very happy to get rid of vLLM-playground entirely** and migrate to a different local inference / running environment if it better achieves my objectives — especially if **Unsloth Studio** (the no-code web UI from Unsloth for running, fine-tuning, and exporting open models locally with built-in tool calling, code execution, self-healing, long context support, GGUF/safetensors, etc.) can deliver a superior Claude-like coding agent experience on this hardware.
+
+**Core Requirements**
+- Fully ungated / open-weight model (freely downloadable with no login, approval gates, or restrictions)
+- Excellent approximation of Claude 3.5/3.7 Sonnet or Opus-level reasoning, coding intelligence, agentic superpowers, and tool-use reliability
+- Outstanding function-calling / tool-calling / structured output capabilities (critical for smooth MCP server integration like Jcodemunch and gitNexus)
+- Extremely large context window is essential (128k, 256k, 1M+ tokens preferred — required for full codebase understanding and long-horizon agentic workflows)
+- Must run efficiently and stably on 4× V100 32GB (with quantization if needed); prioritize setups that work well on Volta GPUs
+
+**Questions / Guidance Needed**
+
+1. Best current open models (as of March 2026) that come closest to delivering Claude-level coding superpowers, agentic performance, and full MCP server compatibility while being 100% private/local?
+   - We have heard good things about GPT-OSS — is that family or a specific variant still one of the strongest options for this use-case?
+   - What other models (e.g. Qwen3-Coder series, DeepSeek variants, GLM-4/5, Llama derivatives, etc.) are currently leading in tool-use, agentic coding, and MCP-style integrations?
+
+2. Recommended local running/inference setup for this use-case
+   - Would **Unsloth Studio** be a strong (or even the best) replacement for my current vLLM-playground setup? Does it support strong tool-calling, code execution (Bash/Python sandboxing like Claude Artifacts), long context, and easy integration with external MCP servers on V100 hardware?
+   - If Unsloth Studio is suitable, what are its advantages over vLLM for agentic coding workflows? Any limitations on Volta GPUs?
+   - Alternatives if needed (e.g. LM Studio + GGUF models for Claude-compatible API, Ollama with extensions, llama.cpp server, or hybrid setups) — prioritize whatever delivers the closest private "Claude Code" experience with MCP support.
+
+3. For your top 2–3 model + setup combinations, please specify:
+   - Exact model family/name and known release identifier
+   - Recommended size (e.g. 70B/72B quantized or MoE like 80B/480B with low active params)
+   - Best quantization/format (GGUF, AWQ, GPTQ, FP8, EXL2, etc.) and runtime/tool (Unsloth Studio, llama.cpp, etc.)
+   - Supported context length
+   - Rough performance estimate (tokens/second) on 4×V100
+   - Why it is particularly suitable for Claude-style superpowers, seamless MCP server integration (Jcodemunch, gitNexus), and agentic workflows
+
+4. Context length upgrade path
+   The current 32k limit is far too small for serious codebase and agentic work. Which of the top models + setups offer dramatically larger context windows (128k–1M+) while still delivering near-Claude quality when quantized/optimized to run on my 4×V100 hardware?
+
+5. Technical configuration notes for V100 + chosen setup
+   - Most reliable quantization formats and runtimes for Volta GPUs in long-context / agentic workloads
+   - Recommended launch flags, settings, or configs for: long context, multi-GPU support (tensor parallelism if applicable), strong tool-calling stability, code execution sandboxing, and MCP server compatibility
+   - Any important tips, workarounds, or known limitations when running agentic/MCP-enhanced workloads on older V100s
+
+6. Final single recommendation
+   If you could pick **only one primary model + quantization + local running setup** right now (March 2026) to most closely replicate a private, local "Claude Code with full superpowers" experience (including native compatibility with MCP servers like Jcodemunch and gitNexus) on this exact hardware — what would it be (e.g. specific model in Unsloth Studio, or another combo), and why?
+
+Focus the entire answer around enabling the closest possible fully private, local version of Claude’s coding superpowers and MCP-enhanced agentic workflow — and explicitly evaluate whether migrating to Unsloth Studio (or another tool) would be a major upgrade over vLLM-playground for this exact goal.
