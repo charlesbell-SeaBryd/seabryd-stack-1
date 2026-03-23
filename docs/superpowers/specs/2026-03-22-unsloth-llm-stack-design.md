@@ -42,7 +42,8 @@ Replace the existing broken Ollama + vLLM-playground inference stack with a lean
 |---|---|
 | Hostname | dc1.seabryd.local |
 | OS | Ubuntu 24.04 |
-| CPU | AMD EPYC (32 cores) — **verify exact model with `lscpu` during build; "EPYC 2950" is not a real product name**) |
+| Motherboard | Gigabyte X399 Aorus Pro (TR4 socket) |
+| CPU | AMD Ryzen Threadripper 2990WX (32 cores / 64 threads, Zen+ architecture) |
 | RAM | 94GB usable (128GB installed) |
 | GPUs | 4× NVIDIA Tesla V100 (1× PCIE 32GB + 3× SXM2 32GB) = 128GB VRAM |
 | Display GPU | GTX 1080 8GB (nvidia-smi GPU 0 — excluded from all ML workloads) |
@@ -859,7 +860,7 @@ Must all pass before build begins. All diagnostics and fixes are executed via nu
 | 0.9 | HF token stored securely | `huggingface-cli whoami` → your HF username |
 | 0.10 | nvitop installed | `nvitop --version` → version number |
 | 0.11 | NUMA topology reviewed | `numactl --hardware` → output reviewed, NUMA nodes noted |
-| 0.12 | CPU model verified | `lscpu \| grep "Model name"` → actual EPYC model recorded |
+| 0.12 | CPU and NUMA topology confirmed | `lscpu | grep "Model name"` → Threadripper 2990WX; `numactl --hardware` → 4 NUMA nodes noted |
 | 0.13 | `.env` file created | `cat /home/charles/projects/llm-stack/.env` → LITELLM_MASTER_KEY present |
 | 0.14 | `.env` in `.gitignore` | `cat /home/charles/projects/llm-stack/.gitignore` → `.env` listed |
 
@@ -906,7 +907,7 @@ Must all pass before build begins. All diagnostics and fixes are executed via nu
 
 | Item | Notes |
 |---|---|
-| NUMA optimisation | If gpt-oss-120b CPU offloading is slow, `numactl --cpunodebind=0 --membind=0` may improve expert-fetch speed. Requires actual CPU model to be confirmed first (check 0.12). |
+| NUMA optimisation | **High priority for gpt-oss-120b.** The Threadripper 2990WX is a quad-die CPU where only 2 of 4 dies have direct memory controller access. The other 2 dies must route memory requests through the direct dies — significantly reducing effective bandwidth. For MoE expert fetching from RAM, bind to NUMA nodes 0 and 2 (the direct-access dies): `numactl --cpunodebind=0,2 --membind=0,2 llama-server ...`. Run `numactl --hardware` to confirm node layout before tuning. |
 | gpt-oss-120b VRAM validation | Must be confirmed by loading and running `nvidia-smi` — cannot be assumed from documentation alone |
 | Grafana dashboard | LiteLLM + llama.cpp Prometheus metrics can feed a Grafana container for historical monitoring |
 | Model update workflow | New model version → download → switch via menu → test → done |
