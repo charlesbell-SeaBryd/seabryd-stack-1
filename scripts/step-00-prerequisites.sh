@@ -11,15 +11,26 @@ echo "========================================"; echo ""
 
 # 0.1 — All 4 V100s visible
 info "Checking CUDA GPU count"
-GPU_COUNT=$(CUDA_VISIBLE_DEVICES=1,2,3,4 python3 -c \
-  "import torch; print(torch.cuda.device_count())" 2>/dev/null || echo "0")
-if [[ "$GPU_COUNT" == "4" ]]; then
-    pass "4 GPUs visible (CUDA_VISIBLE_DEVICES=1,2,3,4)"
+if python3 -c "import torch" > /dev/null 2>&1; then
+    GPU_COUNT=$(CUDA_VISIBLE_DEVICES=1,2,3,4 python3 -c \
+      "import torch; print(torch.cuda.device_count())" 2>/dev/null || echo "0")
+    if [[ "$GPU_COUNT" == "4" ]]; then
+        pass "4 GPUs visible (CUDA_VISIBLE_DEVICES=1,2,3,4 via torch)"
+    else
+        echo "  GPU count: $GPU_COUNT"
+        info "Checking nvidia-smi for all GPUs..."
+        nvidia-smi --list-gpus
+        fail "Expected 4 GPUs. Check CUDA_VISIBLE_DEVICES and driver state. Run: nvidia-smi --list-gpus"
+    fi
 else
-    echo "  GPU count: $GPU_COUNT"
-    info "Checking nvidia-smi for all GPUs..."
-    nvidia-smi --list-gpus
-    fail "Expected 4 GPUs. Check CUDA_VISIBLE_DEVICES and driver state. Run: nvidia-smi --list-gpus"
+    info "torch not installed — checking GPUs via nvidia-smi instead"
+    V100_COUNT=$(nvidia-smi --list-gpus 2>/dev/null | grep -c 'V100' || echo "0")
+    if [[ "$V100_COUNT" -ge 4 ]]; then
+        pass "4 V100s visible via nvidia-smi (install torch to verify CUDA mapping)"
+    else
+        nvidia-smi --list-gpus
+        fail "Expected 4 V100s via nvidia-smi. Found: $V100_COUNT. Also ensure torch is installed."
+    fi
 fi
 
 # 0.2 — nvcc available (find and fix if missing)
@@ -56,7 +67,7 @@ fi
 
 # 0.4 — No port conflicts
 info "Checking for port conflicts on 3000, 4000, 8080, 8081, 8888"
-CONFLICTS=$(ss -tlnp | grep -E ':3000 |:8080 |:8081 |:8888 ' || true)
+CONFLICTS=$(ss -tlnp | grep -E ':3000[[:space:]]|:8080[[:space:]]|:8081[[:space:]]|:8888[[:space:]]' || true)
 if [[ -z "$CONFLICTS" ]]; then
     pass "No conflicting services on ports 3000, 8080, 8081, 8888"
 else
@@ -64,7 +75,7 @@ else
     info "⚠ Port conflicts found above — resolve before continuing"
 fi
 # Port 4000 is LiteLLM (expected)
-LITELLM_PORT=$(ss -tlnp | grep ':4000 ' || true)
+LITELLM_PORT=$(ss -tlnp | grep ':4000[[:space:]]' || true)
 [[ -n "$LITELLM_PORT" ]] && info "Port 4000 in use (LiteLLM — expected)"
 
 # 0.5 — Build tools
@@ -78,11 +89,15 @@ pass "gcc: $GCC_VER"
 
 # 0.6 — UFW rules for service ports
 info "Ensuring UFW rules for service ports (LAN only)"
-for PORT in 3000 4000 8080 8081 8888; do
-    ufw allow from 192.168.0.0/16 to any port "$PORT" \
-        comment "LLM Stack :$PORT" > /dev/null 2>&1 || true
-done
-pass "UFW rules in place for ports 3000, 4000, 8080, 8081, 8888"
+if ! command -v ufw > /dev/null 2>&1; then
+    info "⚠ ufw not found — skipping firewall rules"
+else
+    for PORT in 3000 4000 8080 8081 8888; do
+        ufw allow from 192.168.0.0/16 to any port "$PORT" \
+            comment "LLM Stack :$PORT" > /dev/null 2>&1 || true
+    done
+    pass "UFW rules in place for ports 3000, 4000, 8080, 8081, 8888"
+fi
 
 # 0.7 — nvme0n1 check (will be remounted in step-02)
 info "Checking nvme0n1 current mount"
@@ -91,20 +106,14 @@ CURRENT_MOUNT=$(lsblk -no MOUNTPOINT /dev/nvme0n1p1 2>/dev/null || \
 info "nvme0n1 currently mounted at: $CURRENT_MOUNT"
 info "(Will be remounted to /models in step-02)"
 
-# 0.8 — python3 + torch available
-info "Checking python3 + torch"
-python3 -c "import torch; print(f'torch {torch.__version__}')" 2>/dev/null \
-    && pass "python3 + torch available" \
-    || info "⚠ torch not found — will be needed for GPU count check (can install later)"
-
 # 0.9 — nvitop check
 info "Checking nvitop"
 if nvitop --version > /dev/null 2>&1; then
     pass "nvitop installed: $(nvitop --version)"
 else
     info "nvitop not installed — installing..."
-    pip3 install nvitop --quiet || pip install nvitop --quiet || \
-        fail "Failed to install nvitop. Try: pip3 install nvitop"
+    pip3 install nvitop --break-system-packages || \
+        fail "Failed to install nvitop. Try manually: pip3 install nvitop --break-system-packages"
     pass "nvitop installed"
 fi
 
@@ -114,7 +123,7 @@ if huggingface-cli --version > /dev/null 2>&1; then
     pass "huggingface-cli available"
 else
     info "Installing huggingface_hub..."
-    pip3 install huggingface_hub --quiet || fail "Failed to install huggingface_hub"
+    pip3 install huggingface_hub --break-system-packages || fail "Failed to install huggingface_hub"
     pass "huggingface-cli installed"
 fi
 
