@@ -1,0 +1,86 @@
+#!/bin/bash
+# Run as charles (not root) — HF credentials are in charles's home
+set -e
+GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[1;33m'; NC='\033[0m'
+pass() { echo -e "  ${GREEN}✓ PASS${NC}  $1"; }
+fail() { echo -e "  ${RED}✗ FAIL${NC}  $1"; exit 1; }
+info() { echo -e "  ${YELLOW}→${NC}      $1"; }
+
+echo ""; echo "========================================"
+echo "  Step 05 — Download Models (~225GB total)"
+echo "========================================"; echo ""
+
+[[ $EUID -eq 0 ]] && fail "Run as charles, not root: bash $0"
+
+export HF_HOME=/models/huggingface
+HUB=/models/huggingface/hub
+mkdir -p "$HUB"
+
+# Verify HF login before starting
+huggingface-cli whoami > /dev/null 2>&1 \
+    || fail "Not logged into HuggingFace. Run step-04-secrets.sh first."
+pass "HuggingFace login verified"
+
+# ── Download helper ───────────────────────────────────────────────────────────
+# No -f pre-check: let the CLI manage idempotency and resumption.
+# huggingface-cli skips complete files and resumes partial ones automatically.
+# Requires huggingface-hub >= 0.17 for --local-dir-use-symlinks.
+download_gguf() {
+    local REPO=$1
+    local FILENAME=$2
+    local DEST="$HUB/$FILENAME"
+    info "Downloading $FILENAME from $REPO (CLI skips if already complete)..."
+    huggingface-cli download "$REPO" "$FILENAME" \
+        --local-dir "$HUB" \
+        --local-dir-use-symlinks False \
+        || fail "Download failed: $FILENAME"
+    [[ -f "$DEST" ]] || fail "File not found after download: $DEST"
+    pass "OK: $FILENAME ($(du -sh "$DEST" | cut -f1))"
+}
+
+# ── Confirmation ──────────────────────────────────────────────────────────────
+echo "  Models to download (~225GB total):"
+echo "  1. Qwen3-Coder-Next        IQ4_XS  ~38.4 GB  (coder)"
+echo "  2. Nemotron-3-Super-120B   IQ3_XXS ~56.6 GB  (reasoner)"
+echo "  3. Mistral-Small-4-119B    IQ3_XXS ~42.9 GB  (reasoner alt)"
+echo "  4. gpt-oss-120b            F16     ~65.4 GB  (reasoning)"
+echo "  5. Nemotron-3-Nano-30B     Q4_K_M  ~22 GB    (fast coder alt)"
+echo ""
+echo "  Destination: $HUB"
+echo "  Space available: $(df -h /models | awk 'NR==2{print $4}') free on /models"
+echo ""
+read -rp "  Start all downloads? [y/N]: " CONFIRM
+[[ "$CONFIRM" == "y" || "$CONFIRM" == "Y" ]] || { echo "Aborted."; exit 0; }
+echo ""
+
+# ── Downloads ─────────────────────────────────────────────────────────────────
+# Note: if a repo name has changed, find current name at https://huggingface.co/unsloth
+download_gguf "unsloth/Qwen3-Coder-Next-GGUF" \
+    "Qwen3-Coder-Next-UD-IQ4_XS.gguf"
+
+download_gguf "unsloth/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF" \
+    "NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS.gguf"
+
+download_gguf "unsloth/Mistral-Small-4-119B-2603-GGUF" \
+    "Mistral-Small-4-119B-2603-UD-IQ3_XXS.gguf"
+
+download_gguf "unsloth/gpt-oss-120b-GGUF" \
+    "gpt-oss-120b-F16.gguf"
+
+download_gguf "unsloth/Nemotron-3-Nano-30B-A3B-GGUF" \
+    "Nemotron-3-Nano-30B-A3B-UD-Q4_K_M.gguf"
+
+# ── Summary ───────────────────────────────────────────────────────────────────
+echo ""
+info "Downloaded models:"
+ls -lh "$HUB"/*.gguf 2>/dev/null || info "No .gguf files found in $HUB"
+echo ""
+echo "  Total hub size: $(du -sh "$HUB" | cut -f1)"
+
+echo ""; echo "========================================"
+echo "  Model downloads complete"
+echo "========================================"
+echo ""
+echo "  Continue with (as root):"
+echo "    sudo bash /home/charles/projects/unsloth/scripts/step-06-services.sh"
+echo ""
