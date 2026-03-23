@@ -62,8 +62,11 @@ if [[ -n "$HF_TOKEN" ]]; then
     chown charles:charles /models/huggingface/token
 
     # Pass token via file read to avoid injection through shell quoting
+    # huggingface-hub 1.7+ uses 'hf' CLI (installed at /home/charles/.local/bin/hf)
+    HF_CLI=/home/charles/.local/bin/hf
     info "Logging into HuggingFace CLI as charles"
-    su - charles -c 'huggingface-cli login --token "$(cat /models/huggingface/token)"' \
+    sudo -u charles HF_HOME=/models/huggingface "$HF_CLI" auth login \
+        --token "$(cat /models/huggingface/token)" \
         || info "HF CLI login failed — check token validity"
     pass "HF token stored"
 else
@@ -71,7 +74,8 @@ else
 fi
 
 # ── Verify HF login ───────────────────────────────────────────────────────────
-if su - charles -c "huggingface-cli whoami" 2>/dev/null; then
+HF_CLI=/home/charles/.local/bin/hf
+if sudo -u charles HF_HOME=/models/huggingface "$HF_CLI" auth whoami 2>/dev/null; then
     pass "HuggingFace login verified"
 else
     info "⚠ HF login not verified — model downloads may fail for gated models"

@@ -14,25 +14,26 @@ echo "========================================"; echo ""
 
 export HF_HOME=/models/huggingface
 HUB=/models/huggingface/hub
+HF_CLI=/home/charles/.local/bin/hf
 mkdir -p "$HUB"
 
+[[ -x "$HF_CLI" ]] || fail "hf CLI not found at $HF_CLI — run step-04-secrets.sh first"
+
 # Verify HF login before starting
-huggingface-cli whoami > /dev/null 2>&1 \
+"$HF_CLI" auth whoami > /dev/null 2>&1 \
     || fail "Not logged into HuggingFace. Run step-04-secrets.sh first."
 pass "HuggingFace login verified"
 
 # ── Download helper ───────────────────────────────────────────────────────────
 # No -f pre-check: let the CLI manage idempotency and resumption.
-# huggingface-cli skips complete files and resumes partial ones automatically.
-# Requires huggingface-hub >= 0.17 for --local-dir-use-symlinks.
+# hf download skips complete files and resumes partial ones automatically.
 download_gguf() {
     local REPO=$1
     local FILENAME=$2
     local DEST="$HUB/$FILENAME"
     info "Downloading $FILENAME from $REPO (CLI skips if already complete)..."
-    huggingface-cli download "$REPO" "$FILENAME" \
+    "$HF_CLI" download "$REPO" "$FILENAME" \
         --local-dir "$HUB" \
-        --local-dir-use-symlinks False \
         || fail "Download failed: $FILENAME"
     [[ -f "$DEST" ]] || fail "File not found after download: $DEST"
     pass "OK: $FILENAME ($(du -sh "$DEST" | cut -f1))"
