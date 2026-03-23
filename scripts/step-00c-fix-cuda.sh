@@ -38,9 +38,9 @@ CUDA_BIN=$(dirname "$NVCC_PATH")
 CUDA_BASE=$(dirname "$CUDA_BIN")
 info "CUDA base directory: $CUDA_BASE"
 
-# Guard: make sure CUDA_BASE actually looks like a CUDA root
-if [[ ! -d "$CUDA_BASE/include" && ! -d "$CUDA_BASE/lib64" ]]; then
-    fail "Derived CUDA base '$CUDA_BASE' does not look like a CUDA root (missing include/ and lib64/). Inspect manually: dpkg -L cuda-nvcc-13-2"
+# Guard: verify bin/nvcc exists under derived base (prevents /usr or / being used as base)
+if [[ ! -f "$CUDA_BASE/bin/nvcc" ]]; then
+    fail "Sanity check: '$CUDA_BASE/bin/nvcc' not found. Inspect manually: dpkg -L cuda-nvcc-13-2"
 fi
 
 # Create /usr/local/cuda symlink

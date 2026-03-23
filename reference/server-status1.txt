@@ -1,0 +1,19 @@
+Stack is live at v1.0-llm-stack. Here's what you have running:
+
+  ┌───────────────┬──────────┬──────────────────────────────────────────────┐
+  │    Service    │ Endpoint │                    Model                     │
+  ├───────────────┼──────────┼──────────────────────────────────────────────┤
+  │ LiteLLM proxy │ :4000    │ routes to both                               │
+  ├───────────────┼──────────┼──────────────────────────────────────────────┤
+  │ Coder         │ :8080    │ Qwen3-Coder-Next IQ4_XS (V100-PCIE ×2)       │
+  ├───────────────┼──────────┼──────────────────────────────────────────────┤
+  │ Reasoner      │ :8081    │ Nemotron-3-Super-120B IQ3_XXS (V100-SXM2 ×2) │
+  ├───────────────┼──────────┼──────────────────────────────────────────────┤
+  │ Open WebUI    │ :3000    │ browser UI                                   │
+  └───────────────┴──────────┴──────────────────────────────────────────────┘
+
+  To use from another machine on the LAN:
+  ANTHROPIC_BASE_URL="http://dc1.seabryd.local:4000" ANTHROPIC_API_KEY="llmpass" claude
+
+  Management: run llm-menu from any terminal on dc1.
+
