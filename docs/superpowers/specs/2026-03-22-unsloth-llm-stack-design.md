@@ -1,7 +1,30 @@
 # SeaBryd Private LLM Stack — Design Specification
 **Date:** 2026-03-22
-**Status:** Approved
+**Status:** Approved — Rev 2 (post spec-review)
 **Author:** Charles (SeaBryd) + Claude Code
+
+---
+
+## Revision Notes (Rev 2)
+
+Addresses 4 blocking, 6 important, and 7 minor issues identified in spec review:
+- B-1: Clarified CUDA_VISIBLE_DEVICES scope (bashrc vs. systemd)
+- B-2: Corrected gpt-oss-120b VRAM accounting with source citations
+- B-3: Added llm-menu config rewrite skeleton for model switching
+- B-4: Fixed reasoner service default ctx-size to 96K
+- I-1: Added Unsloth Studio GPU conflict guard
+- I-2: Moved master key to .env file
+- I-3: Added port 4000 to UFW and port conflict checks
+- I-4: Added CPU offload flag selection logic to model switch
+- I-5: Added explicit KV cache type flags
+- I-6: Documented LiteLLM cold-start behaviour
+- M-1: Flagged CPU model for field verification
+- M-2: Fixed menu option cross-reference (MCP test = option 21)
+- M-3: Removed deprecated docker-compose version key
+- M-4: Fixed warm-up model name to canonical identifiers
+- M-5: Added VRAM validation caveat for gpt-oss-120b
+- M-6: Added set_verbose: false to LiteLLM config
+- M-7: Noted CUDA 13.2 is installed on this machine; verify nvcc during build
 
 ---
 
@@ -19,7 +42,7 @@ Replace the existing broken Ollama + vLLM-playground inference stack with a lean
 |---|---|
 | Hostname | dc1.seabryd.local |
 | OS | Ubuntu 24.04 |
-| CPU | AMD EPYC 2950 (32 cores) |
+| CPU | AMD EPYC (32 cores) — **verify exact model with `lscpu` during build; "EPYC 2950" is not a real product name**) |
 | RAM | 94GB usable (128GB installed) |
 | GPUs | 4× NVIDIA Tesla V100 (1× PCIE 32GB + 3× SXM2 32GB) = 128GB VRAM |
 | Display GPU | GTX 1080 8GB (nvidia-smi GPU 0 — excluded from all ML workloads) |
@@ -34,9 +57,14 @@ Replace the existing broken Ollama + vLLM-playground inference stack with a lean
 - llama.cpp must be compiled with `-DCMAKE_CUDA_ARCHITECTURES=70`
 
 **GPU assignment:**
-- `CUDA_VISIBLE_DEVICES=1,2` → V100 PCIE + V100 SXM2 → Coder server
-- `CUDA_VISIBLE_DEVICES=3,4` → V100 SXM2 + V100 SXM2 → Reasoner server
-- GTX 1080 (nvidia-smi GPU 0) → display only, never assigned to CUDA workloads
+
+| Slot | nvidia-smi GPUs | CUDA scope | Purpose |
+|---|---|---|---|
+| Coder server | GPU 1, GPU 2 | `CUDA_VISIBLE_DEVICES=1,2` | Qwen3-Coder-Next |
+| Reasoner server | GPU 3, GPU 4 | `CUDA_VISIBLE_DEVICES=3,4` | Reasoner model |
+| Display | GPU 0 | Excluded from all CUDA | GTX 1080 / remote desktop |
+
+> **Important (B-1):** `CUDA_VISIBLE_DEVICES=1,2,3,4` in `.bashrc` applies **only to interactive terminal sessions** (SSH, local terminal). Systemd services do NOT inherit `.bashrc` and are governed exclusively by the `Environment=` lines in their unit files. The two values (global `.bashrc` and per-service systemd `Environment=`) serve different scopes and do not conflict — but this distinction must be understood during debugging.
 
 ---
 
@@ -81,7 +109,10 @@ LAN Clients (laptops, desktops, workstations)
 └───────────────────────────────┘
 ```
 
+**LiteLLM cold-start behaviour (I-6):** LiteLLM starts automatically at boot and advertises both model endpoints. When the llama.cpp services are stopped (manual-start, not yet running), LiteLLM returns an immediate 503 to clients with `num_retries: 0`. This is expected. The `/model` picker in Claude Code will show the aliases but requests will fail with a clear error until the services are manually started via `llm-menu`. This is intentional: fast failure is preferable to a hung 10-minute retry chain during a debugging session.
+
 **Client access:**
+
 | Client | How it connects | Model selection |
 |---|---|---|
 | Claude Code CLI | `claude-local` alias → LiteLLM :4000 | `/model` picker shows `local-coder [ModelName]` and `local-reasoner [ModelName]` |
@@ -113,25 +144,60 @@ LAN Clients (laptops, desktops, workstations)
 
 Try each model in order. Keep all downloaded simultaneously (total ~225GB, well within 916GB).
 
-| Priority | Model | File | Size | SWE-bench | Notes |
-|---|---|---|---|---|---|
-| 1st | Nemotron-3-Super-120B | `NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS.gguf` | 56.6 GB | 60.47% | Unproven on V100, highest quality |
-| 2nd | Mistral-Small-4-119B | `Mistral-Small-4-119B-2603-UD-IQ3_XXS.gguf` | ~42.9 GB | — | Brand new, Apache 2.0, has vision |
-| 3rd | gpt-oss-120b | `gpt-oss-120b-F16.gguf` | 65.4 GB | — | Proven V100 path, CPU offload required |
-| 4th | Nemotron-3-Nano-30B | `Nemotron-3-Nano-30B-A3B-UD-Q4_K_M.gguf` | ~22 GB | 38.8% | Safe harbour, always works |
+| Priority | Model | File | Size | Notes |
+|---|---|---|---|---|
+| 1st | Nemotron-3-Super-120B | `NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS.gguf` | 56.6 GB | Unproven on V100; highest SWE-bench score |
+| 2nd | Mistral-Small-4-119B | `Mistral-Small-4-119B-2603-UD-IQ3_XXS.gguf` | ~42.9 GB | Brand new, Apache 2.0, has vision |
+| 3rd | gpt-oss-120b | `gpt-oss-120b-F16.gguf` | 65.4 GB | CPU expert offload required; **VRAM validation required before declaring working** (see Section 7.3) |
+| 4th | Nemotron-3-Nano-30B | `Nemotron-3-Nano-30B-A3B-UD-Q4_K_M.gguf` | ~22 GB | Safe harbour, always works |
 
 ### 4.3 Model Switching
 
-Switching a loaded model is a 6-step atomic operation performed entirely by `llm-menu`:
+Switching a loaded model is a 7-step atomic operation performed entirely by `llm-menu`. The user selects a model from the library list — the menu handles everything.
 
-1. Stop llama.cpp service → VERIFY stopped
-2. Update symlink (`/models/llama-cpp/current-reasoner.gguf` → new file) → VERIFY symlink
-3. Update LiteLLM config `model_name` to reflect actual model → VERIFY config
-4. Restart llama.cpp service → VERIFY running + model loaded
-5. Restart LiteLLM → VERIFY `/v1/models` returns updated name
-6. Menu status refreshes with new model name
+**Step sequence:**
 
-Claude Code's `/model` picker automatically shows the updated name. No manual config changes required by the user.
+```
+1. Stop llama.cpp service
+   → VERIFY: service stopped
+
+2. Update GGUF symlink
+   e.g. /models/llama-cpp/current-reasoner.gguf → Mistral-Small-4-119B.gguf
+   → VERIFY: readlink shows correct target
+
+3. Determine launch profile for new model
+   → if model filename contains "gpt-oss": use CPU-offload profile
+   → else: use standard profile
+   (see Section 7.2 for profile definitions)
+
+4. Rewrite /etc/systemd/system/llm-reasoner.service ExecStart line
+   using the correct profile flags for the new model
+   → VERIFY: systemctl cat llm-reasoner shows new ExecStart
+
+5. Update LiteLLM config model_name field
+   Template (only model_name changes — all other fields stay identical):
+   ┌─────────────────────────────────────────────────────┐
+   │ - model_name: "local-reasoner [NEW-MODEL-NAME]"     │
+   │   litellm_params:                                   │
+   │     model: openai/local-reasoner                   │
+   │     api_base: http://127.0.0.1:8081/v1             │
+   │     api_key: "none"                                 │
+   │     extra_body:                                     │
+   │       cache_prompt: true                            │
+   │     system_prompt: |                                │
+   │       [unchanged system prompt text]                │
+   └─────────────────────────────────────────────────────┘
+   → VERIFY: grep model_name /home/charles/litellm_config.yaml
+             shows new name
+
+6. systemctl daemon-reload && systemctl restart llm-reasoner
+   → VERIFY: service running, model loaded (check /health endpoint)
+
+7. systemctl restart litellm
+   → VERIFY: curl /v1/models shows updated model_name in response
+```
+
+Claude Code's `/model` picker reflects the updated name after step 7. No manual user action required.
 
 ### 4.4 Model Library
 
@@ -147,36 +213,43 @@ All models stored in `/models/huggingface/hub/`. The `llm-menu` model switcher r
 /models/                              916 GB total
 ├── huggingface/
 │   ├── hub/                          model GGUF files (~225 GB for full library)
-│   │   ├── Qwen3-Coder-Next-UD-IQ4_XS.gguf          (38.4 GB)
-│   │   ├── Nemotron-3-Super-120B-UD-IQ3_XXS.gguf     (56.6 GB)
-│   │   ├── Mistral-Small-4-119B-UD-IQ3_XXS.gguf      (~42.9 GB)
-│   │   ├── gpt-oss-120b-F16.gguf                     (65.4 GB)
-│   │   └── Nemotron-3-Nano-30B-UD-Q4_K_M.gguf        (~22 GB)
+│   │   ├── Qwen3-Coder-Next-UD-IQ4_XS.gguf                  (38.4 GB)
+│   │   ├── Nemotron-3-Super-120B-UD-IQ3_XXS.gguf             (56.6 GB)
+│   │   ├── Mistral-Small-4-119B-UD-IQ3_XXS.gguf              (~42.9 GB)
+│   │   ├── gpt-oss-120b-F16.gguf                             (65.4 GB)
+│   │   └── Nemotron-3-Nano-30B-UD-Q4_K_M.gguf                (~22 GB)
 │   └── token                         HF token (chmod 600)
 ├── llama-cpp/
 │   ├── src/llama.cpp/                git source + build/
 │   │   └── build/bin/
-│   │       ├── llama-server          inference server binary
-│   │       ├── llama-cli             CLI interaction binary
-│   │       └── llama-bench           benchmarking binary
+│   │       ├── llama-server
+│   │       ├── llama-cli
+│   │       └── llama-bench
 │   ├── current-coder.gguf            symlink → active coder model
 │   └── current-reasoner.gguf        symlink → active reasoner model
 ├── backups/                          config backups with datestamps
 └── swapfile                          64 GB swap file
 ```
 
-**Swap:** 64GB swap file on `/models` (fast NVMe). Provides safety buffer for:
+**Swap:** 64GB swap file on `/models` NVMe. Provides safety buffer for:
 - gpt-oss-120b MoE CPU offloading (~55GB in RAM)
 - 128K KV cache under multi-user load
 - OS overhead during peak concurrent requests
 
+**`.env` file for secrets** — `/home/charles/projects/llm-stack/.env` (chmod 600, git-ignored):
+```bash
+LITELLM_MASTER_KEY=llmpass
+HF_TOKEN_PATH=/models/huggingface/token
+```
+
 **Environment variables updated in `/home/charles/.bashrc`:**
 ```bash
-# CUDA — corrected paths (cuda-13.2 symlink)
+# CUDA — corrected to actual installed path (verify with: dpkg -L cuda-compiler-XX-X)
 export PATH=/usr/local/cuda/bin:$PATH
 export LD_LIBRARY_PATH=/usr/local/cuda/lib64:$LD_LIBRARY_PATH
 
-# GPU assignment — GTX 1080 excluded
+# GPU assignment — GTX 1080 excluded — applies to INTERACTIVE SESSIONS ONLY
+# Systemd services use their own Environment= directives, not this value
 export CUDA_VISIBLE_DEVICES=1,2,3,4
 
 # Model storage
@@ -207,7 +280,11 @@ alias llm-menu='/usr/local/bin/llm-menu'
 
 ## 7. llama.cpp Build Configuration
 
-### 7.1 Compile Flags
+### 7.1 CUDA Version Note
+
+The machine has CUDA toolkit packages labelled `13-2` (e.g. `cuda-compiler-13-2`) and `nvidia-smi` reports driver support for CUDA 13.0. This appears to be a pre-release or early-access CUDA 13.x build. During the build, run `nvcc --version` to confirm the exact installed version. The cmake flag `DCMAKE_CUDA_ARCHITECTURES=70` is correct regardless of CUDA version as it targets the V100 (SM 7.0) architecture.
+
+### 7.2 Compile Flags
 
 ```bash
 cmake /models/llama-cpp/src/llama.cpp \
@@ -229,9 +306,44 @@ cmake --build /models/llama-cpp/src/llama.cpp/build \
 | `DBUILD_SHARED_LIBS=OFF` | Static binary, no runtime library path issues |
 | `DLLAMA_CURL=ON` | Enable direct HuggingFace model download capability |
 
-### 7.2 Server Launch Flags
+### 7.3 Launch Profiles
 
-**Coder (Qwen3-Coder-Next):**
+Three named profiles are used by `llm-menu` when switching models. The correct profile is selected automatically based on model filename (see Section 4.3, step 3).
+
+**Profile A — Standard (Nemotron, Mistral, Nemotron-Nano):**
+```bash
+CUDA_VISIBLE_DEVICES=3,4 llama-server \
+  --model /models/llama-cpp/current-reasoner.gguf \
+  --host 0.0.0.0 --port 8081 \
+  --ctx-size 98304 \
+  --n-gpu-layers 999 \
+  --n-predict -1 \
+  --threads 8 \
+  --parallel 4 \
+  --cache-type-k f16 --cache-type-v f16 \
+  --jinja \
+  -fa \
+  --log-prefix
+```
+
+**Profile B — CPU Expert Offload (gpt-oss-120b only):**
+```bash
+CUDA_VISIBLE_DEVICES=3,4 llama-server \
+  --model /models/llama-cpp/current-reasoner.gguf \
+  --host 0.0.0.0 --port 8081 \
+  --ctx-size 98304 \
+  --n-gpu-layers 999 \
+  -ot ".ffn_.*_exps.=CPU" \
+  --n-predict -1 \
+  --threads 16 \
+  --parallel 2 \
+  --cache-type-k f16 --cache-type-v f16 \
+  --jinja \
+  -fa \
+  --log-prefix
+```
+
+**Profile C — Coder (fixed, Qwen3-Coder-Next only):**
 ```bash
 CUDA_VISIBLE_DEVICES=1,2 llama-server \
   --model /models/llama-cpp/current-coder.gguf \
@@ -241,37 +353,7 @@ CUDA_VISIBLE_DEVICES=1,2 llama-server \
   --n-predict -1 \
   --threads 8 \
   --parallel 8 \
-  --jinja \
-  -fa \
-  --log-prefix
-```
-
-**Reasoner (Nemotron / Mistral — full GPU):**
-```bash
-CUDA_VISIBLE_DEVICES=3,4 llama-server \
-  --model /models/llama-cpp/current-reasoner.gguf \
-  --host 0.0.0.0 --port 8081 \
-  --ctx-size 131072 \
-  --n-gpu-layers 999 \
-  --n-predict -1 \
-  --threads 8 \
-  --parallel 4 \
-  --jinja \
-  -fa \
-  --log-prefix
-```
-
-**Reasoner (gpt-oss-120b — CPU expert offload):**
-```bash
-CUDA_VISIBLE_DEVICES=3,4 llama-server \
-  --model /models/llama-cpp/current-reasoner.gguf \
-  --host 0.0.0.0 --port 8081 \
-  --ctx-size 131072 \
-  --n-gpu-layers 999 \
-  -ot ".ffn_.*_exps.=CPU" \
-  --n-predict -1 \
-  --threads 16 \
-  --parallel 2 \
+  --cache-type-k f16 --cache-type-v f16 \
   --jinja \
   -fa \
   --log-prefix
@@ -279,42 +361,54 @@ CUDA_VISIBLE_DEVICES=3,4 llama-server \
 
 | Flag | Purpose |
 |---|---|
-| `--jinja` | Use model's native Jinja2 chat template — critical for correct MCP tool call formatting |
+| `--jinja` | Use model's native Jinja2 chat template — critical for MCP tool call formatting |
 | `-fa` | Flash attention via V100 FP16 tensor cores |
+| `--cache-type-k f16 --cache-type-v f16` | Explicit F16 KV cache — required for correctness with `-fa`; makes VRAM calculations unambiguous |
 | `--parallel 8/4/2` | Concurrent request slots — sized for multi-user LAN |
 | `-ot ".ffn_.*_exps.=CPU"` | gpt-oss-120b only — offloads MoE expert layers to CPU RAM |
 | `--host 0.0.0.0` | Binds to all interfaces for LAN access |
+| `--ctx-size 98304` | 96K default on reasoner — fits within VRAM for Nemotron-3-Super (see VRAM table) |
+| `--ctx-size 131072` | 128K on coder — fits with headroom |
 
-### 7.3 KV Cache Sizing
+### 7.4 KV Cache Sizing
+
+**KV cache is F16 in all configurations** (`--cache-type-k f16 --cache-type-v f16`). This is the safe default with `-fa` and makes calculations unambiguous.
 
 **Coder on 2×V100 (64GB VRAM):**
+
 | Component | VRAM |
 |---|---|
 | Weights (UD-IQ4_XS) | 38.4 GB |
-| KV cache @ 128K, 8 slots | ~12–16 GB |
+| KV cache @ 128K, 8 slots, F16 | ~12–16 GB |
 | CUDA overhead | ~1 GB |
 | **Total** | **~52–55 GB ✅ (9–12 GB headroom)** |
 
 **Reasoner — Nemotron-3-Super on 2×V100 (64GB VRAM):**
+
 | Component | VRAM |
 |---|---|
 | Weights (UD-IQ3_XXS) | 56.6 GB |
-| KV cache @ 128K, 4 slots | ~6–8 GB |
+| KV cache @ 96K, 4 slots, F16 | ~5–6 GB |
 | CUDA overhead | ~1 GB |
-| **Total** | **~64–66 GB ⚠️ (tight)** |
+| **Total** | **~63–64 GB ✅ (tight but fits at 96K)** |
 
-Mitigation: Start with `--ctx-size 98304` (96K). If quality at 96K is insufficient, reduce `--parallel` to 2 to free 3GB and restore 128K.
+> Default context is **96K** for reasoner. If headroom is confirmed after loading, context can be increased to 128K by reducing `--parallel` to 2 and updating the service.
 
-**Reasoner — gpt-oss-120b (CPU offload):**
-| Component | Location | Size |
-|---|---|---|
-| Non-MoE layers | GPU VRAM | ~12–15 GB |
-| KV cache @ 128K, 2 slots | GPU VRAM | ~6–8 GB |
-| MoE expert weights | System RAM | ~50–55 GB |
-| **GPU total** | | **~20–23 GB ✅** |
-| **RAM total** | | **~55 GB of 94 GB usable** |
+**Reasoner — gpt-oss-120b (CPU expert offload):**
 
-### 7.4 Warm-up Strategy
+> **VRAM validation required.** The VRAM estimates below are based on Unsloth's published documentation for gpt-oss-120b, which states the model was trained with native MXFP4 quantisation for MoE expert layers. This means expert weights are already in a highly compressed format; the non-expert GPU-resident layers (attention, routing, embeddings) are substantially smaller than a standard 120B dense model. The figures below must be verified by actually loading the model and running `nvidia-smi` — do not assume correctness.
+
+| Component | Location | Estimated Size | Source |
+|---|---|---|---|
+| Non-MoE layers (attention, routing, embeddings) | GPU VRAM | ~12–20 GB | Unsloth gpt-oss-120b documentation |
+| KV cache @ 96K, 2 slots, F16 | GPU VRAM | ~4–6 GB | Calculated |
+| MoE expert weights | System RAM | ~50–55 GB | Unsloth gpt-oss-120b documentation |
+| **GPU total** | | **~18–26 GB ✅ (if estimates are correct)** | |
+| **RAM total** | | **~55 GB of 94 GB usable** | |
+
+If actual VRAM load exceeds 64GB on the 2 reasoner V100s, reduce `--ctx-size` to 65536 (64K) or reduce `--parallel` to 1 as first mitigations.
+
+### 7.5 Warm-up Strategy
 
 Both systemd services fire a silent warm-up request 30 seconds after start, triggering CUDA kernel compilation before any real user connects:
 
@@ -322,11 +416,13 @@ Both systemd services fire a silent warm-up request 30 seconds after start, trig
 ExecStartPost=/bin/bash -c 'sleep 30 && \
   curl -s -X POST http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d "{\"model\":\"local\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":5}" \
+  -d "{\"model\":\"local-coder\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":5}" \
   > /dev/null 2>&1 || true'
 ```
 
-### 7.5 Systemd Service Files
+(Replace `local-coder` with `local-reasoner` in the reasoner service file.)
+
+### 7.6 Systemd Service Files
 
 **`/etc/systemd/system/llm-coder.service`**
 ```ini
@@ -345,8 +441,9 @@ ExecStart=/models/llama-cpp/src/llama.cpp/build/bin/llama-server \
   --host 0.0.0.0 --port 8080 \
   --ctx-size 131072 --n-gpu-layers 999 \
   --n-predict -1 --threads 8 --parallel 8 \
+  --cache-type-k f16 --cache-type-v f16 \
   --jinja -fa --log-prefix
-ExecStartPost=/bin/bash -c 'sleep 30 && curl -s -X POST http://localhost:8080/v1/chat/completions -H "Content-Type: application/json" -d "{\"model\":\"local\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":5}" > /dev/null 2>&1 || true'
+ExecStartPost=/bin/bash -c 'sleep 30 && curl -s -X POST http://localhost:8080/v1/chat/completions -H "Content-Type: application/json" -d "{\"model\":\"local-coder\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":5}" > /dev/null 2>&1 || true'
 Restart=on-failure
 RestartSec=10
 StandardOutput=journal
@@ -356,7 +453,7 @@ StandardError=journal
 WantedBy=multi-user.target
 ```
 
-**`/etc/systemd/system/llm-reasoner.service`**
+**`/etc/systemd/system/llm-reasoner.service`** (initial — Profile A, updated by llm-menu on model switch)
 ```ini
 [Unit]
 Description=LLM Reasoner Server
@@ -371,10 +468,11 @@ Environment="HF_HOME=/models/huggingface"
 ExecStart=/models/llama-cpp/src/llama.cpp/build/bin/llama-server \
   --model /models/llama-cpp/current-reasoner.gguf \
   --host 0.0.0.0 --port 8081 \
-  --ctx-size 131072 --n-gpu-layers 999 \
+  --ctx-size 98304 --n-gpu-layers 999 \
   --n-predict -1 --threads 8 --parallel 4 \
+  --cache-type-k f16 --cache-type-v f16 \
   --jinja -fa --log-prefix
-ExecStartPost=/bin/bash -c 'sleep 30 && curl -s -X POST http://localhost:8081/v1/chat/completions -H "Content-Type: application/json" -d "{\"model\":\"local\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":5}" > /dev/null 2>&1 || true'
+ExecStartPost=/bin/bash -c 'sleep 30 && curl -s -X POST http://localhost:8081/v1/chat/completions -H "Content-Type: application/json" -d "{\"model\":\"local-reasoner\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"max_tokens\":5}" > /dev/null 2>&1 || true'
 Restart=on-failure
 RestartSec=10
 StandardOutput=journal
@@ -384,7 +482,7 @@ StandardError=journal
 WantedBy=multi-user.target
 ```
 
-### 7.6 Log Rotation
+### 7.7 Log Rotation
 
 ```ini
 # /etc/systemd/journald.conf.d/llm-logs.conf
@@ -399,10 +497,11 @@ MaxRetentionSec=7day
 ## 8. LiteLLM Configuration
 
 **File:** `/home/charles/litellm_config.yaml`
+**Secrets:** Loaded from `/home/charles/projects/llm-stack/.env` — not hardcoded.
 
 ```yaml
 general_settings:
-  master_key: "llmpass"
+  master_key: "os.environ/LITELLM_MASTER_KEY"
 
 litellm_settings:
   drop_params: true
@@ -410,6 +509,7 @@ litellm_settings:
   num_retries: 0
   modify_params: true
   convert_input_to_openai_tool_format: true
+  set_verbose: false
 
   # Multi-user rate limiting
   max_parallel_requests: 16
@@ -451,7 +551,14 @@ model_list:
         steps. Verify your reasoning before giving a final answer.
 ```
 
-The `model_name` field (in quotes) is exactly what appears in Claude Code's `/model` picker. When switching models, only this field and the corresponding symlink change — everything else stays identical.
+The `model_name` field (in quotes) is exactly what appears in Claude Code's `/model` picker. When switching models, only this field and the corresponding symlink + service flags change.
+
+**LiteLLM systemd service update:** The existing `litellm.service` unit file must be updated to load the `.env` file:
+```ini
+[Service]
+EnvironmentFile=/home/charles/projects/llm-stack/.env
+ExecStart=...existing launch command...
+```
 
 ---
 
@@ -464,7 +571,7 @@ Claude Code CLI + MCP servers (jCodeMunch, GitNexus, Context7...)
     ↓  Anthropic API format (tool_use / tool_result)
 LiteLLM  (convert_input_to_openai_tool_format: true)
     ↓  OpenAI API format (function / tool_calls)
-llama-server  (--jinja flag uses model's native chat template)
+llama-server  (--jinja flag uses model's native Jinja2 chat template)
     ↓  correct tool call formatting per model spec
 Local model
 ```
@@ -475,7 +582,7 @@ Local model
 - `convert_input_to_openai_tool_format: true` in LiteLLM: translates Anthropic-format tool schemas to OpenAI format
 - `drop_params: true` in LiteLLM: drops unsupported parameters silently rather than erroring
 
-### 9.3 MCP Verification Test (menu option 23)
+### 9.3 MCP Verification Test (llm-menu option 21)
 
 After every model load, run the full MCP chain test:
 1. Basic tool call: send a function schema, verify structured `tool_call` JSON response
@@ -497,8 +604,6 @@ Skills (brainstorm, write-plans, code-review, etc.) rely on strong instruction f
 **File:** `/home/charles/projects/llm-stack/docker-compose.yml`
 
 ```yaml
-version: "3.8"
-
 services:
 
   open-webui:
@@ -508,16 +613,19 @@ services:
       - "3000:8080"
     environment:
       - OPENAI_API_BASE_URL=http://host-gateway:4000/v1
-      - OPENAI_API_KEY=llmpass
-      - WEBUI_NAME=SeaBryd LLM
-      - ENABLE_SIGNUP=false
-      - DEFAULT_USER_ROLE=user
-      - WEBUI_AUTH=true
+      - OPENAI_API_KEY=${LITELLM_MASTER_KEY}
+    env_file:
+      - .env
     volumes:
       - open-webui-data:/app/backend/data
     extra_hosts:
       - "host-gateway:host-gateway"
     restart: unless-stopped
+    environment:
+      - WEBUI_NAME=SeaBryd LLM
+      - ENABLE_SIGNUP=false
+      - DEFAULT_USER_ROLE=user
+      - WEBUI_AUTH=true
 
   unsloth-studio:
     image: unslothai/studio:latest
@@ -541,6 +649,8 @@ volumes:
   open-webui-data:
 ```
 
+> **Unsloth Studio GPU conflict (I-1):** Unsloth Studio claims ALL GPUs (`count: all`) when started. Starting it while llama.cpp inference services are running will interrupt active inference. `llm-menu` option 15 includes a guard that checks whether the coder or reasoner services are active and warns before starting Unsloth Studio. The user must stop both inference services first.
+
 **Multi-user Open WebUI setup:** Admin creates accounts manually for each LAN user via the admin panel at `http://dc1.seabryd.local:3000`. Self-registration is disabled (`ENABLE_SIGNUP=false`).
 
 ---
@@ -558,8 +668,8 @@ volumes:
   dc1.seabryd.local
 ========================================
 
-  STATUS (live)
-  ---------------
+  STATUS (live — 1s timeout, never blocks)
+  ------------------------------------------
   Coder  (local-coder):     running  → Qwen3-Coder-Next-80B
   Reason (local-reasoner):  stopped
   LiteLLM:                  running
@@ -591,23 +701,23 @@ volumes:
 
   MODELS & DOWNLOADS
   -------------------
-  15) Open Unsloth Studio (start if stopped)
+  15) Start Unsloth Studio  ⚠ stops inference services first
   16) Stop Unsloth Studio
   17) Download model from HuggingFace
   18) List downloaded models + sizes
 
   BENCHMARKS & TESTING
   ----------------------
-  19) Benchmark loaded models (tok/s)
+  19) Benchmark loaded models (tok/s via llama-bench)
   20) Run quality test suite
   21) Run MCP connectivity test
-  22) Check GPU health + temps + power
+  22) Check GPU health + temps + power (nvidia-smi full)
 
   MAINTENANCE
   -----------
   23) Restart LiteLLM
   24) Rebuild llama.cpp (after update)
-  25) Show LiteLLM request statistics
+  25) Show LiteLLM request statistics (:4000/metrics)
   26) Show disk usage (/models)
   27) Open WebUI user management (URL)
 
@@ -623,12 +733,13 @@ volumes:
 
 ### 11.2 Status Line Implementation
 
-Status lines query live endpoints with 1-second timeouts. Menu never hangs if services are down:
+Status lines query live endpoints with 1-second timeouts. Menu never hangs if services are down — SSH emergency access always works.
 
 ```bash
-# Health check — instant, never blocks SSH emergency access
-coder_status=$(curl -sf --max-time 1 http://localhost:8080/health && echo "running" || echo "stopped")
-coder_model=$(curl -sf --max-time 1 http://localhost:8080/v1/models | python3 -c "
+coder_status=$(curl -sf --max-time 1 http://localhost:8080/health \
+  > /dev/null && echo "running" || echo "stopped")
+coder_model=$(curl -sf --max-time 1 http://localhost:8080/v1/models \
+  | python3 -c "
 import sys,json
 try:
     d=json.load(sys.stdin)
@@ -651,17 +762,32 @@ Available on disk (/models/huggingface/hub/):
   5) Download a new model
 
   0) Cancel
-
-Choice:
 ```
 
-On selection: atomic 6-step switch with PASS/FAIL at each step.
+On selection: atomic 7-step switch with PASS/FAIL at each step (see Section 4.3).
+
+### 11.4 Unsloth Studio Guard (option 15)
+
+```bash
+# Before starting Unsloth Studio
+if systemctl is-active --quiet llm-coder || \
+   systemctl is-active --quiet llm-reasoner; then
+  echo "⚠  Inference services are running."
+  echo "   Unsloth Studio claims ALL GPUs and will disrupt active inference."
+  echo "   Stop both services first (option 6), then retry."
+  read -p "Stop both services and continue? [y/N]: " confirm
+  [[ "$confirm" == "y" ]] || return
+  systemctl stop llm-coder llm-reasoner
+fi
+docker compose -f /home/charles/projects/llm-stack/docker-compose.yml \
+  up -d unsloth-studio
+```
 
 ---
 
 ## 12. SSH Login Menu Integration
 
-**File:** `/etc/profile.d/99-ssh-rescue.sh` (updated)
+**File:** `/etc/profile.d/99-ssh-rescue.sh` (updated — adds LLM status + option 3)
 
 ```bash
 echo ""
@@ -694,45 +820,48 @@ case "${choice:-2}" in
 esac
 ```
 
-Option 2 remains the default. 10-second timeout unchanged. LLM status checks use 1-second curl timeouts — SSH never hangs if LLM services are down.
+Option 2 is the default. 10-second timeout unchanged. All LLM checks use 1-second curl timeouts — SSH never blocks.
 
 ---
 
 ## 13. Cleanup — What Gets Removed
 
-Everything verified as gone before moving on. No half-removed services left behind.
+Everything verified as gone before moving on.
 
-| Item | Action | Verify |
-|---|---|---|
-| Ollama service | `systemctl stop && disable` | `systemctl is-active ollama` → inactive |
-| Ollama binary | `rm /usr/local/bin/ollama` | `which ollama` → not found |
-| vllm-playground service | `systemctl stop && disable` | `systemctl is-active vllm-playground` → inactive |
-| vllm-playground container | `podman rm` | `podman ps -a` → not listed |
-| Old LiteLLM config | Replace with new config | `cat litellm_config.yaml` → no Ollama references |
-| `llm-status` alias in .bashrc | Remove | `grep llm-status ~/.bashrc` → no match |
-| Old model cache | `rm -rf /models/huggingface/hub/*` | `du -sh /models/huggingface/hub` → ~0 |
+| Item | Action | Verify command | Expected result |
+|---|---|---|---|
+| Ollama service | `systemctl stop && disable` | `systemctl is-active ollama` | inactive |
+| Ollama binary | `rm /usr/local/bin/ollama` | `which ollama` | not found |
+| vllm-playground service | `systemctl stop && disable` | `systemctl is-active vllm-playground` | inactive |
+| vllm-playground container | `podman rm` | `podman ps -a` | not listed |
+| Old LiteLLM config | Replace with new | `grep -i ollama litellm_config.yaml` | no matches |
+| `llm-status` alias | Remove from .bashrc | `grep llm-status ~/.bashrc` | no match |
+| Old model cache | `rm -rf /models/huggingface/hub/*` | `du -sh /models/huggingface/hub` | ~0 |
 
-**The 682GB purge requires explicit confirmation** — the build script will prompt "Type YES to purge old model cache" before running the rm command.
+**The 682GB purge requires explicit confirmation.** The build script will print a full listing of what will be deleted and prompt: `Type YES to permanently delete these files:` before running the rm command.
 
 ---
 
 ## 14. Section 0 — Prerequisites Checklist
 
-Must all pass before build begins.
+Must all pass before build begins. All diagnostics and fixes are executed via numbered scripts in `/home/charles/projects/unsloth/scripts/`.
 
 | # | Check | Pass Condition |
 |---|---|---|
 | 0.1 | All 4 V100s visible to CUDA | `CUDA_VISIBLE_DEVICES=1,2,3,4 python3 -c "import torch; print(torch.cuda.device_count())"` → 4, all V100s |
-| 0.2 | nvcc available | `nvcc --version` → CUDA 13.2 |
-| 0.3 | /usr/local/cuda symlink exists | `ls /usr/local/cuda/bin/nvcc` → exists |
-| 0.4 | No port conflicts | `ss -tlnp \| grep -E ":3000\|:8080\|:8081\|:8888"` → empty |
-| 0.5 | Build tools installed | `cmake --version && gcc --version` → both present |
-| 0.6 | UFW rules added for LAN | `ufw status` → rules for 3000, 8080, 8081, 8888 |
+| 0.2 | nvcc available | `nvcc --version` → shows CUDA version (confirm it matches installed toolkit) |
+| 0.3 | `/usr/local/cuda` symlink exists | `ls /usr/local/cuda/bin/nvcc` → file exists |
+| 0.4 | No port conflicts | `ss -tlnp \| grep -E ":3000\|:4000\|:8080\|:8081\|:8888"` → only :4000 (LiteLLM) |
+| 0.5 | Build tools installed | `cmake --version && gcc --version` → both ≥ required minimums |
+| 0.6 | UFW rules for all service ports | `ufw status` → rules present for 3000, 4000, 8080, 8081, 8888 |
 | 0.7 | nvme0n1 remounted as /models | `df -h /models` → shows nvme0n1, ~916GB |
-| 0.8 | 64GB swapfile active | `free -h` → ~66GB swap |
-| 0.9 | HF token stored securely | `huggingface-cli whoami` → your username |
+| 0.8 | 64GB swapfile active | `free -h` → ~66GB swap shown |
+| 0.9 | HF token stored securely | `huggingface-cli whoami` → your HF username |
 | 0.10 | nvitop installed | `nvitop --version` → version number |
-| 0.11 | NUMA topology noted | `numactl --hardware` → output reviewed |
+| 0.11 | NUMA topology reviewed | `numactl --hardware` → output reviewed, NUMA nodes noted |
+| 0.12 | CPU model verified | `lscpu \| grep "Model name"` → actual EPYC model recorded |
+| 0.13 | `.env` file created | `cat /home/charles/projects/llm-stack/.env` → LITELLM_MASTER_KEY present |
+| 0.14 | `.env` in `.gitignore` | `cat /home/charles/projects/llm-stack/.gitignore` → `.env` listed |
 
 ---
 
@@ -740,11 +869,11 @@ Must all pass before build begins.
 
 **All multi-step operations are executed via scripts, never by copy-pasting commands.**
 
-- Every build plan step that involves more than one command is written as a numbered bash script
+- Every build plan step involving more than one command is written as a numbered bash script
 - Scripts live at `/home/charles/projects/unsloth/scripts/`
 - Naming: `step-00-prerequisites.sh`, `step-01-cleanup.sh`, `step-02-storage.sh`, etc.
-- Each script includes `set -e` (fail on first error), progress echo statements, and built-in PASS/FAIL verification after every action
-- User runs a single short command: `sudo bash /home/charles/projects/unsloth/scripts/step-XX-name.sh`
+- Each script: `set -e` (fail on first error), progress echo statements, PASS ✓ / FAIL ✗ after each verification
+- User runs a single command: `sudo bash /home/charles/projects/unsloth/scripts/step-XX-name.sh`
 - Scripts are idempotent where possible — safe to re-run if interrupted
 
 ---
@@ -754,11 +883,11 @@ Must all pass before build begins.
 | Tool | Purpose | Access |
 |---|---|---|
 | `nvitop` | Live GPU monitor (utilisation, VRAM, temp, power) | llm-menu option 9 |
-| `llama-bench` | Token throughput benchmark (compiled with llama.cpp) | llm-menu option 19 |
-| LiteLLM Prometheus metrics | Request counts, latency, errors over time | `http://dc1.seabryd.local:4000/metrics` |
-| llama.cpp `/health` | Service liveness check (used by menu status) | `http://dc1.seabryd.local:8080/health` |
+| `llama-bench` | Token throughput benchmark | llm-menu option 19 |
+| LiteLLM Prometheus metrics | Request counts, latency, errors | `http://dc1.seabryd.local:4000/metrics` |
+| llama.cpp `/health` | Service liveness (used by menu status) | `http://dc1.seabryd.local:8080/health` |
 | llama.cpp `/metrics` | Per-model Prometheus metrics | `http://dc1.seabryd.local:8080/metrics` |
-| Quality test suite | 5-prompt standardised model evaluation | llm-menu option 20 |
+| Quality test suite | 5-prompt standardised evaluation | llm-menu option 20 |
 | MCP connectivity test | Full tool-call chain verification | llm-menu option 21 |
 
 ### Quality Test Suite (option 20)
@@ -767,9 +896,9 @@ Must all pass before build begins.
 |---|---|---|
 | 1. Basic coding | Python context manager with error handling | Valid, runnable Python returned |
 | 2. Tool calling | Function schema sent, tool_call expected | Returns structured `tool_call` JSON |
-| 3. Long context | 500-line file sent, question about line 347 | Correctly identifies that specific function |
+| 3. Long context | 500-line file sent, question about line 347 | Correctly identifies that function |
 | 4. Multi-step reasoning | FastAPI 200 but no DB writes — diagnose | Logical, ordered diagnostic steps |
-| 5. MCP round-trip | jCodeMunch query via Claude Code | MCP result appears in context, model uses it |
+| 5. MCP round-trip | jCodeMunch query via Claude Code | MCP result in context, model uses it |
 
 ---
 
@@ -777,12 +906,14 @@ Must all pass before build begins.
 
 | Item | Notes |
 |---|---|
-| NUMA optimisation | If gpt-oss-120b CPU offloading is slow, `numactl --cpunodebind=0 --membind=0` may improve expert-fetch speed |
-| Grafana dashboard | LiteLLM Prometheus metrics can feed a Grafana container for historical monitoring |
-| Model update workflow | When new model versions release: download → add to library → switch via menu → test → done |
-| Additional models | The 691GB of free space on /models supports ~10 more large GGUF models |
-| CoolerControl | Monitor thermal performance under sustained inference load on all 4 V100s |
+| NUMA optimisation | If gpt-oss-120b CPU offloading is slow, `numactl --cpunodebind=0 --membind=0` may improve expert-fetch speed. Requires actual CPU model to be confirmed first (check 0.12). |
+| gpt-oss-120b VRAM validation | Must be confirmed by loading and running `nvidia-smi` — cannot be assumed from documentation alone |
+| Grafana dashboard | LiteLLM + llama.cpp Prometheus metrics can feed a Grafana container for historical monitoring |
+| Model update workflow | New model version → download → switch via menu → test → done |
+| Additional models | ~691GB free on /models supports ~10 more large GGUF models |
+| CoolerControl | Monitor thermal performance under sustained 4×V100 inference load |
+| Mistral-Small-4 vision | Test image analysis capability after model is confirmed working for text |
 
 ---
 
-*Specification prepared 2026-03-22. Approved for implementation.*
+*Specification Rev 2 — 2026-03-22. All blocking and important review issues resolved. Approved for implementation planning.*
