@@ -52,6 +52,7 @@ Wants=network.target
 Type=simple
 User=charles
 Environment="CUDA_VISIBLE_DEVICES=1,2"
+Environment="CUDA_DEVICE_ORDER=PCI_BUS_ID"
 Environment="HF_HOME=/models/huggingface"
 ExecStart=${LLAMA} \\
   --model ${CODER_REAL} \\
@@ -59,7 +60,7 @@ ExecStart=${LLAMA} \\
   --ctx-size 131072 --n-gpu-layers 999 \\
   --n-predict -1 --threads 8 --parallel 8 \\
   --cache-type-k f16 --cache-type-v f16 \\
-  --jinja -fa --log-prefix
+  --jinja --flash-attn=on --log-prefix
 Restart=on-failure
 RestartSec=10
 StandardOutput=journal
@@ -83,6 +84,7 @@ Wants=network.target
 Type=simple
 User=charles
 Environment="CUDA_VISIBLE_DEVICES=3,4"
+Environment="CUDA_DEVICE_ORDER=PCI_BUS_ID"
 Environment="HF_HOME=/models/huggingface"
 ExecStart=${LLAMA} \\
   --model ${REASONER_REAL} \\
@@ -90,7 +92,7 @@ ExecStart=${LLAMA} \\
   --ctx-size 98304 --n-gpu-layers 999 \\
   --n-predict -1 --threads 8 --parallel 4 \\
   --cache-type-k f16 --cache-type-v f16 \\
-  --jinja -fa --log-prefix
+  --jinja --flash-attn=on --log-prefix
 Restart=on-failure
 RestartSec=10
 StandardOutput=journal

@@ -136,13 +136,13 @@ switch_model() {
     [[ "$ROLE" == "coder" ]] && CUDA_ENV_LINE='CUDA_VISIBLE_DEVICES=1,2' || CUDA_ENV_LINE='CUDA_VISIBLE_DEVICES=3,4'
     if echo "$NEW_FILE" | grep -qi 'gpt-oss'; then
         CTX=98304; THREADS=16; PARALLEL=2
-        EXECSTART_BLOCK="ExecStart=${LLAMA_SERVER} --model ${MODEL_PATH} --host 0.0.0.0 --port ${PORT} --ctx-size ${CTX} --n-gpu-layers 999 -ot \".ffn_.*_exps.=CPU\" --n-predict -1 --threads ${THREADS} --parallel ${PARALLEL} --cache-type-k f16 --cache-type-v f16 --jinja -fa --log-prefix"
+        EXECSTART_BLOCK="ExecStart=${LLAMA_SERVER} --model ${MODEL_PATH} --host 0.0.0.0 --port ${PORT} --ctx-size ${CTX} --n-gpu-layers 999 -ot \".ffn_.*_exps.=CPU\" --n-predict -1 --threads ${THREADS} --parallel ${PARALLEL} --cache-type-k f16 --cache-type-v f16 --jinja --flash-attn=on --log-prefix"
     elif [[ "$ROLE" == "coder" ]]; then
         CTX=131072; THREADS=8; PARALLEL=8
-        EXECSTART_BLOCK="ExecStart=${LLAMA_SERVER} --model ${MODEL_PATH} --host 0.0.0.0 --port ${PORT} --ctx-size ${CTX} --n-gpu-layers 999 --n-predict -1 --threads ${THREADS} --parallel ${PARALLEL} --cache-type-k f16 --cache-type-v f16 --jinja -fa --log-prefix"
+        EXECSTART_BLOCK="ExecStart=${LLAMA_SERVER} --model ${MODEL_PATH} --host 0.0.0.0 --port ${PORT} --ctx-size ${CTX} --n-gpu-layers 999 --n-predict -1 --threads ${THREADS} --parallel ${PARALLEL} --cache-type-k f16 --cache-type-v f16 --jinja --flash-attn=on --log-prefix"
     else
         CTX=98304; THREADS=8; PARALLEL=4
-        EXECSTART_BLOCK="ExecStart=${LLAMA_SERVER} --model ${MODEL_PATH} --host 0.0.0.0 --port ${PORT} --ctx-size ${CTX} --n-gpu-layers 999 --n-predict -1 --threads ${THREADS} --parallel ${PARALLEL} --cache-type-k f16 --cache-type-v f16 --jinja -fa --log-prefix"
+        EXECSTART_BLOCK="ExecStart=${LLAMA_SERVER} --model ${MODEL_PATH} --host 0.0.0.0 --port ${PORT} --ctx-size ${CTX} --n-gpu-layers 999 --n-predict -1 --threads ${THREADS} --parallel ${PARALLEL} --cache-type-k f16 --cache-type-v f16 --jinja --flash-attn=on --log-prefix"
     fi
     local SERVICE_FILE="/etc/systemd/system/${SERVICE}.service"
     sudo tee "${SERVICE_FILE}" > /dev/null << SVCEOF
