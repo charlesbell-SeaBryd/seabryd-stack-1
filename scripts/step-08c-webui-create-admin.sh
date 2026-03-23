@@ -20,6 +20,21 @@ echo ""
 
 [[ ${#ADMIN_PASS} -lt 8 ]] && fail "Password must be at least 8 characters"
 
+# Ensure signup is enabled in the running container
+STACK_DIR=/home/charles/projects/llm-stack
+COMPOSE="$STACK_DIR/docker-compose.yml"
+[[ -f "$COMPOSE" ]] || fail "docker-compose.yml not found"
+
+if docker inspect open-webui --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
+        | grep -q 'ENABLE_SIGNUP=false'; then
+    info "Signup is disabled — enabling temporarily..."
+    sed -i 's/ENABLE_SIGNUP=false/ENABLE_SIGNUP=true/' "$COMPOSE"
+    cd "$STACK_DIR"
+    docker compose up -d --force-recreate open-webui > /dev/null 2>&1
+    sleep 5
+    pass "Container restarted with signup enabled"
+fi
+
 info "Creating admin account via Open WebUI API..."
 RESPONSE=$(curl -sf --max-time 10 http://localhost:3000/api/v1/auths/signup \
     -H "Content-Type: application/json" \
