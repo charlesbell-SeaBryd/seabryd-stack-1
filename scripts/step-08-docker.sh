@@ -19,12 +19,19 @@ ENV_FILE="$STACK_DIR/.env"
 if docker compose version > /dev/null 2>&1; then
     pass "docker compose (v2) already available"
 else
-    info "Installing docker-compose-plugin..."
-    apt-get install -y docker-compose-plugin \
-        || fail "Failed to install docker-compose-plugin"
+    info "Installing docker compose v2 plugin via GitHub release..."
+    COMPOSE_VER="v2.27.1"
+    COMPOSE_ARCH="$(uname -m)"
+    [[ "$COMPOSE_ARCH" == "x86_64" ]] && COMPOSE_ARCH="x86_64"
+    COMPOSE_URL="https://github.com/docker/compose/releases/download/${COMPOSE_VER}/docker-compose-linux-${COMPOSE_ARCH}"
+    COMPOSE_DEST="/usr/local/lib/docker/cli-plugins/docker-compose"
+    mkdir -p /usr/local/lib/docker/cli-plugins
+    curl -fsSL "$COMPOSE_URL" -o "$COMPOSE_DEST" \
+        || fail "Failed to download docker compose binary"
+    chmod +x "$COMPOSE_DEST"
     docker compose version > /dev/null 2>&1 \
         || fail "docker compose still not available after install"
-    pass "docker-compose-plugin installed"
+    pass "docker compose v2 plugin installed ($(docker compose version --short))"
 fi
 
 # ── nvidia-container-toolkit ──────────────────────────────────────────────────
