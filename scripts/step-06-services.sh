@@ -60,7 +60,7 @@ ExecStart=${LLAMA} \\
   --ctx-size 131072 --n-gpu-layers 999 \\
   --n-predict -1 --threads 8 --parallel 8 \\
   --cache-type-k f16 --cache-type-v f16 \\
-  --jinja --flash-attn=on --log-prefix
+  --jinja --log-prefix
 Restart=on-failure
 RestartSec=10
 StandardOutput=journal
@@ -92,7 +92,7 @@ ExecStart=${LLAMA} \\
   --ctx-size 98304 --n-gpu-layers 999 \\
   --n-predict -1 --threads 8 --parallel 4 \\
   --cache-type-k f16 --cache-type-v f16 \\
-  --jinja --flash-attn=on --log-prefix
+  --jinja --log-prefix
 Restart=on-failure
 RestartSec=10
 StandardOutput=journal
