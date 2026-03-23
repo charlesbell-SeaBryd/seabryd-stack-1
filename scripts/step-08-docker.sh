@@ -15,6 +15,18 @@ STACK_DIR=/home/charles/projects/llm-stack
 ENV_FILE="$STACK_DIR/.env"
 [[ -f "$ENV_FILE" ]] || fail ".env not found — run step-04 first"
 
+# ── docker compose plugin (v2) ────────────────────────────────────────────────
+if docker compose version > /dev/null 2>&1; then
+    pass "docker compose (v2) already available"
+else
+    info "Installing docker-compose-plugin..."
+    apt-get install -y docker-compose-plugin \
+        || fail "Failed to install docker-compose-plugin"
+    docker compose version > /dev/null 2>&1 \
+        || fail "docker compose still not available after install"
+    pass "docker-compose-plugin installed"
+fi
+
 # ── nvidia-container-toolkit ──────────────────────────────────────────────────
 if docker info 2>/dev/null | grep -q 'Runtimes.*nvidia'; then
     pass "nvidia-container-toolkit already configured"
@@ -102,7 +114,8 @@ pass "docker-compose.yml written"
 info "Starting Open WebUI..."
 # Export .env vars so ${LITELLM_MASTER_KEY} in docker-compose.yml resolves correctly
 set -a; source "$ENV_FILE"; set +a
-docker compose -f "$STACK_DIR/docker-compose.yml" up -d open-webui \
+cd "$STACK_DIR"
+docker compose up -d open-webui \
     || fail "docker compose up failed — check Docker daemon"
 sleep 5
 
