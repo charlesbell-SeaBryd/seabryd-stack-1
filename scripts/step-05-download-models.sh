@@ -41,11 +41,11 @@ download_gguf() {
 
 # ── Confirmation ──────────────────────────────────────────────────────────────
 echo "  Models to download (~225GB total):"
-echo "  1. Qwen3-Coder-Next        IQ4_XS  ~38.4 GB  (coder)"
-echo "  2. Nemotron-3-Super-120B   IQ3_XXS ~56.6 GB  (reasoner)"
-echo "  3. Mistral-Small-4-119B    IQ3_XXS ~42.9 GB  (reasoner alt)"
-echo "  4. gpt-oss-120b            F16     ~65.4 GB  (reasoning)"
-echo "  5. Nemotron-3-Nano-30B     Q4_K_M  ~22 GB    (fast coder alt)"
+echo "  1. Qwen3-Coder-Next        IQ4_XS  ~38.4 GB  (coder)           single file"
+echo "  2. Nemotron-3-Super-120B   IQ3_XXS ~56.6 GB  (reasoner)        3 shards"
+echo "  3. Mistral-Small-4-119B    IQ3_XXS ~42.9 GB  (reasoner alt)    single file"
+echo "  4. gpt-oss-120b            F16     ~65.4 GB  (reasoning)       single file"
+echo "  5. Nemotron-3-Nano-30B     Q4_K_M  ~22 GB    (fast coder alt)  single file"
 echo ""
 echo "  Destination: $HUB"
 echo "  Space available: $(df -h /models | awk 'NR==2{print $4}') free on /models"
@@ -59,8 +59,14 @@ echo ""
 download_gguf "unsloth/Qwen3-Coder-Next-GGUF" \
     "Qwen3-Coder-Next-UD-IQ4_XS.gguf"
 
+# Nemotron-3-Super IQ3_XXS is split into 3 shards in a subdirectory.
+# All 3 must be in the same directory for llama-server to load them.
 download_gguf "unsloth/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF" \
-    "NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS.gguf"
+    "UD-IQ3_XXS/NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS-00001-of-00003.gguf"
+download_gguf "unsloth/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF" \
+    "UD-IQ3_XXS/NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS-00002-of-00003.gguf"
+download_gguf "unsloth/NVIDIA-Nemotron-3-Super-120B-A12B-GGUF" \
+    "UD-IQ3_XXS/NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS-00003-of-00003.gguf"
 
 download_gguf "unsloth/Mistral-Small-4-119B-2603-GGUF" \
     "Mistral-Small-4-119B-2603-UD-IQ3_XXS.gguf"
@@ -69,12 +75,12 @@ download_gguf "unsloth/gpt-oss-120b-GGUF" \
     "gpt-oss-120b-F16.gguf"
 
 download_gguf "unsloth/Nemotron-3-Nano-30B-A3B-GGUF" \
-    "Nemotron-3-Nano-30B-A3B-UD-Q4_K_M.gguf"
+    "Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf"
 
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 info "Downloaded models:"
-ls -lh "$HUB"/*.gguf 2>/dev/null || info "No .gguf files found in $HUB"
+find "$HUB" -name '*.gguf' -exec ls -lh {} \; 2>/dev/null || info "No .gguf files found in $HUB"
 echo ""
 echo "  Total hub size: $(du -sh "$HUB" | cut -f1)"
 

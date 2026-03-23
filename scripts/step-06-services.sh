@@ -19,15 +19,25 @@ LLAMA=/models/llama-cpp/src/llama.cpp/build/bin/llama-server
 # ── Model symlinks ────────────────────────────────────────────────────────────
 info "Creating model symlinks"
 CODER_FILE="$HUB/Qwen3-Coder-Next-UD-IQ4_XS.gguf"
-REASONER_FILE="$HUB/NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS.gguf"
+# Nemotron IQ3_XXS is split — point to shard 1; llama-server finds the rest by index
+REASONER_FILE="$HUB/UD-IQ3_XXS/NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS-00001-of-00003.gguf"
+REASONER_SHARD2="$HUB/UD-IQ3_XXS/NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS-00002-of-00003.gguf"
+REASONER_SHARD3="$HUB/UD-IQ3_XXS/NVIDIA-Nemotron-3-Super-120B-A12B-UD-IQ3_XXS-00003-of-00003.gguf"
 
-[[ -f "$CODER_FILE" ]]   || fail "Coder model not found: $CODER_FILE — run step-05 first"
-[[ -f "$REASONER_FILE" ]] || fail "Reasoner model not found: $REASONER_FILE — run step-05 first"
+[[ -f "$CODER_FILE" ]]    || fail "Coder model not found: $CODER_FILE — run step-05 first"
+[[ -f "$REASONER_FILE" ]] || fail "Reasoner shard 1 not found: $REASONER_FILE — run step-05 first"
+[[ -f "$REASONER_SHARD2" ]] || fail "Reasoner shard 2 not found — run step-05 first"
+[[ -f "$REASONER_SHARD3" ]] || fail "Reasoner shard 3 not found — run step-05 first"
 
 ln -sf "$CODER_FILE"    /models/llama-cpp/current-coder.gguf
 ln -sf "$REASONER_FILE" /models/llama-cpp/current-reasoner.gguf
 pass "Coder symlink: $(readlink /models/llama-cpp/current-coder.gguf)"
 pass "Reasoner symlink: $(readlink /models/llama-cpp/current-reasoner.gguf)"
+
+# Resolve real paths for ExecStart — llama-server needs the actual filename
+# to locate sibling shards (it looks for 00002, 00003 in the same directory)
+CODER_REAL=$(readlink -f /models/llama-cpp/current-coder.gguf)
+REASONER_REAL=$(readlink -f /models/llama-cpp/current-reasoner.gguf)
 
 # ── llm-coder.service ─────────────────────────────────────────────────────────
 # GPU assignment: V100 PCIE pair (devices 1,2) = 64GB VRAM
@@ -44,7 +54,7 @@ User=charles
 Environment="CUDA_VISIBLE_DEVICES=1,2"
 Environment="HF_HOME=/models/huggingface"
 ExecStart=${LLAMA} \\
-  --model /models/llama-cpp/current-coder.gguf \\
+  --model ${CODER_REAL} \\
   --host 0.0.0.0 --port 8080 \\
   --ctx-size 131072 --n-gpu-layers 999 \\
   --n-predict -1 --threads 8 --parallel 8 \\
@@ -75,7 +85,7 @@ User=charles
 Environment="CUDA_VISIBLE_DEVICES=3,4"
 Environment="HF_HOME=/models/huggingface"
 ExecStart=${LLAMA} \\
-  --model /models/llama-cpp/current-reasoner.gguf \\
+  --model ${REASONER_REAL} \\
   --host 0.0.0.0 --port 8081 \\
   --ctx-size 98304 --n-gpu-layers 999 \\
   --n-predict -1 --threads 8 --parallel 4 \\
