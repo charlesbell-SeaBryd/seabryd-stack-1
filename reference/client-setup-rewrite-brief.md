@@ -341,6 +341,79 @@ BACKUP_DIR="$HOME/.llm-client-backups"
 
 ---
 
+## dc1 Server-Side Setup
+
+The script should also verify (and guide the user through) two dc1 server-side configurations. These require SSH access to dc1.
+
+### Model Aliases (so Claude Code's `/model` picker works)
+
+Claude Code's `/model` picker is hardcoded to Anthropic model names. It does NOT query the API endpoint for available models. To make `/model` work with local models, dc1's LiteLLM proxy needs `model_aliases` that map Anthropic names to local models.
+
+Add to dc1's LiteLLM config YAML:
+```yaml
+model_aliases:
+  claude-sonnet-4-6: "local-coder [Qwen3-Coder-Next-UD-IQ4_XS]"
+  claude-opus-4-6: "local-reasoner [gpt-oss-120b-F16]"
+  claude-haiku-4-5: "local-coder [Qwen3-Coder-Next-UD-IQ4_XS]"
+```
+
+**Mapping logic:**
+- User picks **Sonnet** in `/model` → routes to `local-coder` (Qwen3 — everyday coding model)
+- User picks **Opus** in `/model` → routes to `local-reasoner` (GPT-OSS 120B — heavy reasoning)
+- User picks **Haiku** in `/model` → routes to `local-coder` (no small model on dc1)
+
+After adding aliases, restart the LiteLLM proxy on dc1.
+
+### Context Window Size (so Claude Code's system prompt fits)
+
+Claude Code sends ~33,000 tokens of system prompt (with plugins enabled). The coder model's llama-server currently loads with `n_ctx=16384`, which is too small.
+
+On dc1, find the llama-server launch commands for both model servers and increase `--ctx-size`:
+
+| Port | Model | Current `n_ctx` | Required minimum |
+|---|---|---|---|
+| 8080 | local-coder (Qwen3) | 16384 | 40960 |
+| 8081 | local-reasoner (GPT-OSS 120B) | unknown | 40960 |
+
+```bash
+# Find current launch config on dc1:
+ps aux | grep llama-server
+# Change --ctx-size to at least 40960 in the launch config
+```
+
+Restart both model servers after changing.
+
+### What the Script Should Do
+
+The script cannot SSH into dc1 automatically. Instead, it should:
+
+1. **Test for model aliases**: Send a request with `model: claude-sonnet-4-6` to dc1. If it gets a 400 "Invalid model name", print:
+   ```
+   ⚠  dc1 model aliases not configured.
+      SSH into dc1 and add model_aliases to the LiteLLM config.
+      See: ~/docs/dc1-changes.md for instructions.
+   ```
+
+2. **Test for context window**: Send an inference test. If it gets "exceeds the available context size", print:
+   ```
+   ⚠  dc1 context window too small for Claude Code.
+      SSH into dc1 and increase --ctx-size to at least 40960.
+      See: ~/docs/dc1-changes.md for instructions.
+   ```
+
+3. If both tests pass, print success.
+
+### dc1 Architecture Reference
+
+```
+dc1.seabryd.local (192.168.50.237)
+├── LiteLLM proxy (:4000) — API key: "llmpass"
+│   ├── local-coder  → llama-server on 127.0.0.1:8080
+│   └── local-reasoner → llama-server on 127.0.0.1:8081
+```
+
+---
+
 ## Testing Checklist
 
 After running the script, verify:
@@ -356,3 +429,7 @@ After running the script, verify:
 - [ ] `claude-local -p "say hi"` → no auth conflict warning, routes to dc1, gets response
 - [ ] `claude -p "say hi"` → routes to Anthropic cloud (unaffected)
 - [ ] Open fresh shell: `env | grep -iE 'ANTHROPIC|BASE_URL'` → empty
+- [ ] dc1 alias test: `curl ... -d '{"model":"claude-sonnet-4-6",...}'` → routes to local-coder (not 400)
+- [ ] dc1 alias test: `curl ... -d '{"model":"claude-opus-4-6",...}'` → routes to local-reasoner (not 400)
+- [ ] `claude-local` interactive → `/model` → pick Sonnet → works (routes to local-coder)
+- [ ] `claude-local` interactive → `/model` → pick Opus → works (routes to local-reasoner)
