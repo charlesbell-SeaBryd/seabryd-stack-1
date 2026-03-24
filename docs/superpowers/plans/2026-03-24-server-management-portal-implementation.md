@@ -1973,3 +1973,26 @@ git commit -m "feat: dc1-portal systemd service, sudoers rule — Phase 2 comple
 | 2 | dc1-portal FastAPI app | `/opt/dc1-portal/main.py` | `pytest tests/test_portal.py` |
 | 2 | Web portal systemd service | `/etc/systemd/system/dc1-portal.service` | `systemctl status` |
 | 2 | Wiki pages | `/opt/dc1-portal/wiki/*.md` | Browser render |
+
+## Status: COMPLETE (2026-03-24)
+
+All 8 tasks delivered and running in production.
+
+**Post-implementation fixes applied (not in original plan):**
+- Service control buttons were calling `systemctl` without `sudo` — fixed to `sudo systemctl`; sudoers rule already correct
+- Button feedback: added spinner indicator + 3-poll refresh (1.5s/4s/8s) to handle slow Docker service startups
+- LLM coder/reasoner cards now show currently loaded model name (via `/v1/models` endpoint, 60s cache)
+- Kopia card shows most recent completed backup timestamp (parsed from `~/.cache/kopia/cli-logs/`)
+- `jinja2` missing from `requirements.txt` — added
+- Path traversal fix in `/wiki/{page_name}` route
+- `logs.js` double-load removed from `domain.html`
+
+**Not implemented (scope for Phase 3):**
+- Model switching UI (switch coder/reasoner model from web)
+- "Start both" / "Stop both" compound LLM actions
+- GPU monitor (nvidia-smi) in browser
+- LiteLLM model list / Prometheus metrics view
+- HuggingFace model download UI
+- Kopia "run backup now" button
+- Disk usage / drive health views
+- System resource summary page
