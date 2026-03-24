@@ -1,0 +1,136 @@
+"""Tests for dc1-portal FastAPI app."""
+import sys
+sys.path.insert(0, '/opt/dc1-portal')
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def client(monkeypatch, tmp_path):
+    """TestClient with isolated test manifest and env."""
+    import os
+
+    test_env = tmp_path / "portal.env"
+    test_env.write_text(
+        "PORTAL_PASSWORD=testpass\nSESSION_SECRET=testsecret12345678901234567890123456\n"
+    )
+    monkeypatch.setenv("PORTAL_ENV_PATH", str(test_env))
+    monkeypatch.setenv("TEMPLATES_DIR", "/opt/dc1-portal/templates")
+    monkeypatch.setenv("STATIC_DIR", "/opt/dc1-portal/static")
+
+    test_manifest = tmp_path / "services.yaml"
+    test_manifest.write_text("""
+services:
+  - id: test-svc
+    name: "Test Service"
+    domain: system
+    unit: test.service
+    port: 9999
+    url: "http://dc1:9999"
+    description: "test"
+    enabled_at_boot: false
+  - id: docker-svc
+    name: "Docker Service"
+    domain: system
+    unit: null
+    port: 8888
+    url: "http://dc1:8888"
+    description: "docker managed"
+    enabled_at_boot: true
+  - id: no-url-svc
+    name: "No URL Service"
+    domain: system
+    unit: no-url.service
+    port: 2049
+    url: null
+    description: "no web ui"
+    enabled_at_boot: true
+""")
+    monkeypatch.setenv("MANIFEST_PATH", str(test_manifest))
+
+    # Force reimport to pick up new env vars
+    import importlib
+    if 'manifest' in sys.modules:
+        importlib.reload(sys.modules['manifest'])
+    if 'main' in sys.modules:
+        importlib.reload(sys.modules['main'])
+
+    from main import app
+    with TestClient(app, follow_redirects=False) as client:
+        yield client
+
+
+def test_root_redirects_to_login_when_unauthenticated(client):
+    resp = client.get("/")
+    assert resp.status_code in (302, 307)
+    assert "/login" in resp.headers["location"]
+
+
+def test_login_page_renders(client):
+    resp = client.get("/login")
+    assert resp.status_code == 200
+    assert b"login" in resp.content.lower()
+
+
+def test_login_with_wrong_password_fails(client):
+    resp = client.post("/login", data={"password": "wrongpass"})
+    assert resp.status_code in (200, 401)
+    assert resp.headers.get("location", "") not in ("/", "http://testserver/")
+
+
+def test_login_with_correct_password_succeeds(client):
+    resp = client.post("/login", data={"password": "testpass"})
+    assert resp.status_code in (302, 307)
+    assert resp.headers["location"] in ("/", "http://testserver/")
+
+
+def test_dashboard_accessible_after_login(client):
+    login_resp = client.post("/login", data={"password": "testpass"})
+    cookies = login_resp.cookies
+    resp = client.get("/", cookies=cookies)
+    assert resp.status_code == 200
+    assert b"Test Service" in resp.content
+
+
+def test_logout_clears_session(client):
+    login_resp = client.post("/login", data={"password": "testpass"})
+    cookies = login_resp.cookies
+    logout_resp = client.post("/logout", cookies=cookies)
+    assert logout_resp.status_code in (302, 307)
+    resp = client.get("/", cookies=logout_resp.cookies)
+    assert resp.status_code in (302, 307)
+
+
+def test_api_status_accessible_without_auth(client):
+    resp = client.get("/api/status")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "services" in data
+    assert any(s["id"] == "test-svc" for s in data["services"])
+
+
+def test_api_start_requires_auth(client):
+    resp = client.post("/api/service/test-svc/start")
+    assert resp.status_code == 401
+
+
+def test_api_start_returns_404_for_null_unit(client):
+    login_resp = client.post("/login", data={"password": "testpass"})
+    cookies = login_resp.cookies
+    resp = client.post("/api/service/docker-svc/start", cookies=cookies)
+    assert resp.status_code == 404
+
+
+def test_api_logs_returns_404_for_null_unit(client):
+    login_resp = client.post("/login", data={"password": "testpass"})
+    cookies = login_resp.cookies
+    resp = client.get("/api/service/docker-svc/logs", cookies=cookies)
+    assert resp.status_code == 404
+
+
+def test_api_start_returns_404_for_unknown_service(client):
+    login_resp = client.post("/login", data={"password": "testpass"})
+    cookies = login_resp.cookies
+    resp = client.post("/api/service/does-not-exist/start", cookies=cookies)
+    assert resp.status_code == 404
