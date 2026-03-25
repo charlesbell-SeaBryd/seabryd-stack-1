@@ -186,3 +186,59 @@ def test_panel_litellm_models_returns_model_list(client, tmp_path, monkeypatch):
     data = resp.json()
     assert "models" in data
     assert "local-coder [Qwen3-Coder]" in data["models"]
+
+
+def test_panel_disk_requires_auth(client):
+    resp = client.get("/api/panel/disk")
+    assert resp.status_code == 401
+
+
+def test_panel_disk_returns_mount_list(client, monkeypatch):
+    import asyncio
+
+    async def fake_exec(*args, **kwargs):
+        class FakeProc:
+            async def communicate(self):
+                out = (
+                    b"Filesystem      Size  Used Avail Use% Mounted on\n"
+                    b"/dev/sda1       1.8T  900G  900G  50% /home\n"
+                    b"/dev/sdb1       3.6T  1.8T  1.8T  50% /models\n"
+                )
+                return out, b""
+            returncode = 0
+        return FakeProc()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.get("/api/panel/disk", cookies=login.cookies)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "mounts" in data
+    assert any(m["mount"] == "/home" for m in data["mounts"])
+
+
+def test_panel_drives_requires_auth(client):
+    resp = client.get("/api/panel/drives")
+    assert resp.status_code == 401
+
+
+def test_panel_drives_returns_health(client, monkeypatch):
+    import asyncio, pathlib
+
+    async def fake_exec(*args, **kwargs):
+        class FakeProc:
+            async def communicate(self):
+                return b"SMART overall-health self-assessment test result: PASSED\n", b""
+            returncode = 0
+        return FakeProc()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    # Make /dev/sda appear to exist
+    monkeypatch.setattr(pathlib.Path, "exists", lambda self: str(self) == "/dev/sda")
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.get("/api/panel/drives", cookies=login.cookies)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "drives" in data
+    assert data["drives"][0]["device"] == "/dev/sda"
+    assert data["drives"][0]["health"] == "PASSED"
