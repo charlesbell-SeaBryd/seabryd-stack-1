@@ -134,3 +134,55 @@ def test_api_start_returns_404_for_unknown_service(client):
     cookies = login_resp.cookies
     resp = client.post("/api/service/does-not-exist/start", cookies=cookies)
     assert resp.status_code == 404
+
+
+# ── Panel auth tests ───────────────────────────────────────────────────
+
+def test_panel_gpu_requires_auth(client):
+    resp = client.get("/api/panel/gpu")
+    assert resp.status_code == 401
+
+
+def test_panel_gpu_returns_gpu_list(client, monkeypatch):
+    import asyncio
+
+    async def fake_exec(*args, **kwargs):
+        class FakeProc:
+            async def communicate(self):
+                output = b"Tesla V100-PCIE-16GB, 45, 80.00 W, 250.00 W, 30, 4096, 16160\n"
+                return output, b""
+            returncode = 0
+        return FakeProc()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.get("/api/panel/gpu", cookies=login.cookies)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "gpus" in data
+    assert data["gpus"][0]["name"] == "Tesla V100-PCIE-16GB"
+    assert data["gpus"][0]["temp_c"] == 45
+    assert data["gpus"][0]["vram_total_mb"] == 16160
+
+
+def test_panel_litellm_models_requires_auth(client):
+    resp = client.get("/api/panel/litellm-models")
+    assert resp.status_code == 401
+
+
+def test_panel_litellm_models_returns_model_list(client, tmp_path, monkeypatch):
+    litellm_cfg = tmp_path / "litellm_config.yaml"
+    litellm_cfg.write_text(
+        "model_list:\n"
+        "  - model_name: \"local-coder [Qwen3-Coder]\"\n"
+        "    litellm_params:\n"
+        "      model: openai/local-coder\n"
+    )
+    import main as main_mod
+    monkeypatch.setattr(main_mod, "LITELLM_CONFIG_PATH", litellm_cfg)
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.get("/api/panel/litellm-models", cookies=login.cookies)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "models" in data
+    assert "local-coder [Qwen3-Coder]" in data["models"]
