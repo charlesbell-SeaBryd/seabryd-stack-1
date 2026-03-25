@@ -349,6 +349,38 @@ def test_models_available_returns_model_list(client, tmp_path, monkeypatch):
     assert model_names == sorted(model_names)
 
 
+def test_models_available_includes_subdirectory_models(client, tmp_path, monkeypatch):
+    """Models in subdirectories should appear; multi-shard shows only first shard with total size."""
+    import main as main_mod
+
+    hub = tmp_path / "hub"
+    hub.mkdir()
+    (hub / "FlatModel.gguf").write_bytes(b"\x00" * (1024 * 1024 * 50))
+    subdir = hub / "subdir"
+    subdir.mkdir()
+    (subdir / "ShardedModel-00001-of-00003.gguf").write_bytes(b"\x00" * (1024 * 1024 * 100))
+    (subdir / "ShardedModel-00002-of-00003.gguf").write_bytes(b"\x00" * (1024 * 1024 * 100))
+    (subdir / "ShardedModel-00003-of-00003.gguf").write_bytes(b"\x00" * (1024 * 1024 * 100))
+
+    monkeypatch.setattr(main_mod, "MODELS_HUB", hub)
+    monkeypatch.setattr(main_mod, "MODELS_SYMLINK_CODER", hub / "FlatModel.gguf")
+    monkeypatch.setattr(main_mod, "MODELS_SYMLINK_REASONER", hub / "nonexistent.gguf")
+
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.get("/api/models/available", cookies=login.cookies)
+    data = resp.json()
+    names = {m["name"] for m in data["models"]}
+    # Flat model and first shard (with subdir path) should appear
+    assert "FlatModel.gguf" in names
+    assert "subdir/ShardedModel-00001-of-00003.gguf" in names
+    # Other shards should NOT appear
+    assert "subdir/ShardedModel-00002-of-00003.gguf" not in names
+    assert "subdir/ShardedModel-00003-of-00003.gguf" not in names
+    # Total size of sharded model = 3 * 100MB = 0.3 GB
+    sharded = next(m for m in data["models"] if "Sharded" in m["name"])
+    assert sharded["size_gb"] == 0.3
+
+
 def test_kopia_backup_now_requires_auth(client):
     resp = client.post("/api/kopia/backup-now")
     assert resp.status_code == 401
