@@ -1,7 +1,7 @@
 # dc1-portal Phase 3: Panels, Model Switching & Branding — Design Spec
 
 **Date:** 2026-03-24
-**Status:** Approved
+**Status:** Implemented
 **Builds on:** Phase 2 (dc1-portal FastAPI app at `/opt/dc1-portal`)
 
 ---

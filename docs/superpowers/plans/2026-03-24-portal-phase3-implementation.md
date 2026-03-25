@@ -1,6 +1,6 @@
 # dc1-portal Phase 3 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Add SeaBryd Inc. branding, GPU/disk/system info panels, model switching with SSE progress, and Kopia backup-now to dc1-portal.
 
@@ -44,7 +44,7 @@
 - Create: `/opt/dc1-portal/static/logo.png`
 - Modify: `/opt/dc1-portal/requirements.txt`
 
-- [ ] **Step 1: Copy logo to static directory**
+- [x] **Step 1: Copy logo to static directory**
 
 ```bash
 sudo cp /home/charles/projects/unsloth/reference/seabryd_systems_logo.png \
@@ -52,14 +52,14 @@ sudo cp /home/charles/projects/unsloth/reference/seabryd_systems_logo.png \
 sudo chown charles:charles /opt/dc1-portal/static/logo.png
 ```
 
-- [ ] **Step 2: Add psutil to requirements.txt**
+- [x] **Step 2: Add psutil to requirements.txt**
 
 In `/opt/dc1-portal/requirements.txt`, add after the last line:
 ```
 psutil==6.1.0
 ```
 
-- [ ] **Step 3: Install psutil**
+- [x] **Step 3: Install psutil**
 
 ```bash
 /opt/dc1-portal/venv/bin/pip install psutil==6.1.0
@@ -67,7 +67,7 @@ psutil==6.1.0
 
 Expected: `Successfully installed psutil-6.1.0`
 
-- [ ] **Step 4: Verify logo is served**
+- [x] **Step 4: Verify logo is served**
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}" http://localhost:8500/static/logo.png
@@ -75,7 +75,7 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost:8500/static/logo.png
 
 Expected: `200` (portal must be running)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 cd /home/charles/projects/unsloth
@@ -92,7 +92,7 @@ git commit -m "feat: add SeaBryd logo asset and psutil dependency"
 
 Append the following to the end of `/opt/dc1-portal/static/style.css`:
 
-- [ ] **Step 1: Append all Phase 3 CSS**
+- [x] **Step 1: Append all Phase 3 CSS**
 
 ```css
 /* ── Hero (dashboard) ──────────────────────────────────────────────── */
@@ -184,11 +184,11 @@ Append the following to the end of `/opt/dc1-portal/static/style.css`:
 #backup-status { color: var(--muted); font-size: 12px; }
 ```
 
-- [ ] **Step 2: Verify CSS is valid (no parse errors)**
+- [x] **Step 2: Verify CSS is valid (no parse errors)**
 
 Restart the portal and check that the page loads without console CSS errors.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 cd /home/charles/projects/unsloth && git add -A
@@ -203,7 +203,7 @@ git commit -m "feat: add Phase 3 CSS styles (hero, panels, GPU, disk, drive, mod
 - Modify: `/opt/dc1-portal/templates/base.html`
 - Modify: `/opt/dc1-portal/templates/dashboard.html`
 
-- [ ] **Step 1: Update base.html nav-brand to logo + add scripts + modal**
+- [x] **Step 1: Update base.html nav-brand to logo + add scripts + modal**
 
 Replace the entire contents of `/opt/dc1-portal/templates/base.html`:
 
@@ -250,7 +250,7 @@ Replace the entire contents of `/opt/dc1-portal/templates/base.html`:
 </html>
 ```
 
-- [ ] **Step 2: Update dashboard.html with hero banner**
+- [x] **Step 2: Update dashboard.html with hero banner**
 
 Replace the entire contents of `/opt/dc1-portal/templates/dashboard.html`:
 
@@ -332,7 +332,7 @@ async function svcAction(id, action) {
 {% endblock %}
 ```
 
-- [ ] **Step 3: Run existing tests to confirm nothing broken**
+- [x] **Step 3: Run existing tests to confirm nothing broken**
 
 ```bash
 cd /home/charles/projects/unsloth && python -m pytest tests/test_portal.py -v
@@ -340,7 +340,7 @@ cd /home/charles/projects/unsloth && python -m pytest tests/test_portal.py -v
 
 Expected: 11 passed
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add -A
@@ -354,7 +354,7 @@ git commit -m "feat: add SeaBryd Inc. branding — hero on dashboard, logo in na
 **Files:**
 - Create: `/opt/dc1-portal/static/panels.js`
 
-- [ ] **Step 1: Create panels.js**
+- [x] **Step 1: Create panels.js**
 
 ```javascript
 // panels.js — Panel framework for dc1-portal
@@ -476,7 +476,7 @@ registerPanelRenderer('/api/panel/system', (data) => {
 });
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 cd /home/charles/projects/unsloth && git add -A
@@ -490,7 +490,7 @@ git commit -m "feat: add panels.js framework with all 6 panel renderers"
 **Files:**
 - Create: `/opt/dc1-portal/static/model-switch.js`
 
-- [ ] **Step 1: Create model-switch.js**
+- [x] **Step 1: Create model-switch.js**
 
 ```javascript
 // model-switch.js — Model switching UI for dc1-portal
@@ -619,7 +619,7 @@ function openSwitchModal(serviceId, role) {
 document.addEventListener('DOMContentLoaded', populateModelDropdowns);
 ```
 
-- [ ] **Step 2: Commit**
+- [x] **Step 2: Commit**
 
 ```bash
 cd /home/charles/projects/unsloth && git add -A
@@ -655,7 +655,7 @@ BLOCK_DEVICES = ["/dev/sda", "/dev/sdb", "/dev/sdc", "/dev/sdd", "/dev/sde",
                  "/dev/nvme0", "/dev/nvme1"]
 ```
 
-- [ ] **Step 1: Write failing tests for GPU panel and LiteLLM models panel**
+- [x] **Step 1: Write failing tests for GPU panel and LiteLLM models panel**
 
 Add to `tests/test_portal.py`:
 
@@ -712,7 +712,7 @@ def test_panel_litellm_models_returns_model_list(client, tmp_path, monkeypatch):
     assert "local-coder [Qwen3-Coder]" in data["models"]
 ```
 
-- [ ] **Step 2: Run tests — confirm new tests fail**
+- [x] **Step 2: Run tests — confirm new tests fail**
 
 ```bash
 cd /home/charles/projects/unsloth && python -m pytest tests/test_portal.py -v -k "panel_gpu or panel_litellm"
@@ -720,7 +720,7 @@ cd /home/charles/projects/unsloth && python -m pytest tests/test_portal.py -v -k
 
 Expected: FAIL — `404 Not Found` (endpoints don't exist yet)
 
-- [ ] **Step 3: Implement GPU panel endpoint in main.py**
+- [x] **Step 3: Implement GPU panel endpoint in main.py**
 
 Add after the wiki routes section:
 
@@ -778,7 +778,7 @@ async def panel_litellm_models(request: Request):
         return {"models": [], "error": str(exc)}
 ```
 
-- [ ] **Step 4: Run tests — confirm pass**
+- [x] **Step 4: Run tests — confirm pass**
 
 ```bash
 cd /home/charles/projects/unsloth && python -m pytest tests/test_portal.py -v -k "panel_gpu or panel_litellm"
@@ -786,7 +786,7 @@ cd /home/charles/projects/unsloth && python -m pytest tests/test_portal.py -v -k
 
 Expected: 4 passed
 
-- [ ] **Step 5: Run full suite**
+- [x] **Step 5: Run full suite**
 
 ```bash
 python -m pytest tests/test_portal.py -v
@@ -794,7 +794,7 @@ python -m pytest tests/test_portal.py -v
 
 Expected: 15 passed
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add -A
@@ -809,7 +809,7 @@ git commit -m "feat: add /api/panel/gpu and /api/panel/litellm-models endpoints"
 - Modify: `/opt/dc1-portal/main.py`
 - Modify: `/home/charles/projects/unsloth/tests/test_portal.py`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 def test_panel_disk_requires_auth(client):
@@ -868,7 +868,7 @@ def test_panel_drives_returns_health(client, monkeypatch):
     assert data["drives"][0]["health"] == "PASSED"
 ```
 
-- [ ] **Step 2: Run tests — confirm fail**
+- [x] **Step 2: Run tests — confirm fail**
 
 ```bash
 python -m pytest tests/test_portal.py -v -k "panel_disk or panel_drives"
@@ -876,7 +876,7 @@ python -m pytest tests/test_portal.py -v -k "panel_disk or panel_drives"
 
 Expected: FAIL
 
-- [ ] **Step 3: Implement in main.py**
+- [x] **Step 3: Implement in main.py**
 
 ```python
 @app.get("/api/panel/disk")
@@ -935,7 +935,7 @@ async def panel_drives(request: Request):
     return {"drives": drives}
 ```
 
-- [ ] **Step 4: Run tests — confirm pass**
+- [x] **Step 4: Run tests — confirm pass**
 
 ```bash
 python -m pytest tests/test_portal.py -v -k "panel_disk or panel_drives"
@@ -943,13 +943,13 @@ python -m pytest tests/test_portal.py -v -k "panel_disk or panel_drives"
 
 Expected: 4 passed
 
-- [ ] **Step 5: Run full suite — confirm 19 passed**
+- [x] **Step 5: Run full suite — confirm 19 passed**
 
 ```bash
 python -m pytest tests/test_portal.py -v
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add -A
@@ -964,7 +964,7 @@ git commit -m "feat: add /api/panel/disk and /api/panel/drives endpoints"
 - Modify: `/opt/dc1-portal/main.py`
 - Modify: `/home/charles/projects/unsloth/tests/test_portal.py`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 def test_panel_nfs_samba_requires_auth(client):
@@ -1025,7 +1025,7 @@ def test_panel_system_returns_resource_data(client, monkeypatch):
     assert "uptime_human" in data
 ```
 
-- [ ] **Step 2: Run tests — confirm fail**
+- [x] **Step 2: Run tests — confirm fail**
 
 ```bash
 python -m pytest tests/test_portal.py -v -k "nfs_samba or panel_system"
@@ -1033,7 +1033,7 @@ python -m pytest tests/test_portal.py -v -k "nfs_samba or panel_system"
 
 Expected: FAIL
 
-- [ ] **Step 3: Implement in main.py**
+- [x] **Step 3: Implement in main.py**
 
 ```python
 @app.get("/api/panel/nfs-samba")
@@ -1102,7 +1102,7 @@ async def panel_system(request: Request):
     }
 ```
 
-- [ ] **Step 4: Run tests — confirm pass**
+- [x] **Step 4: Run tests — confirm pass**
 
 ```bash
 python -m pytest tests/test_portal.py -v -k "nfs_samba or panel_system"
@@ -1110,9 +1110,9 @@ python -m pytest tests/test_portal.py -v -k "nfs_samba or panel_system"
 
 Expected: 4 passed
 
-- [ ] **Step 5: Run full suite — confirm 23 passed**
+- [x] **Step 5: Run full suite — confirm 23 passed**
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add -A
@@ -1127,7 +1127,7 @@ git commit -m "feat: add /api/panel/nfs-samba and /api/panel/system endpoints"
 - Modify: `/opt/dc1-portal/main.py`
 - Modify: `/home/charles/projects/unsloth/tests/test_portal.py`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```python
 def test_models_available_requires_auth(client):
@@ -1178,13 +1178,13 @@ def test_kopia_backup_now_starts_service(client, monkeypatch):
     assert resp.json()["status"] == "started"
 ```
 
-- [ ] **Step 2: Run tests — confirm fail**
+- [x] **Step 2: Run tests — confirm fail**
 
 ```bash
 python -m pytest tests/test_portal.py -v -k "models_available or kopia_backup"
 ```
 
-- [ ] **Step 3: Implement in main.py**
+- [x] **Step 3: Implement in main.py**
 
 ```python
 @app.get("/api/models/available")
@@ -1226,7 +1226,7 @@ async def kopia_backup_now(request: Request):
     return {"status": "started"}
 ```
 
-- [ ] **Step 4: Run tests — confirm pass**
+- [x] **Step 4: Run tests — confirm pass**
 
 ```bash
 python -m pytest tests/test_portal.py -v -k "models_available or kopia_backup"
@@ -1234,9 +1234,9 @@ python -m pytest tests/test_portal.py -v -k "models_available or kopia_backup"
 
 Expected: 4 passed
 
-- [ ] **Step 5: Run full suite — confirm 27 passed**
+- [x] **Step 5: Run full suite — confirm 27 passed**
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add -A
@@ -1253,7 +1253,7 @@ git commit -m "feat: add /api/models/available and /api/kopia/backup-now endpoin
 
 Add two helper functions to `main.py` (before the model switch endpoint):
 
-- [ ] **Step 1: Add helper functions and endpoint to main.py**
+- [x] **Step 1: Add helper functions and endpoint to main.py**
 
 ```python
 # ── Model switch helpers ───────────────────────────────────────────────────
@@ -1422,7 +1422,7 @@ async def switch_model_endpoint(
     return StreamingResponse(generate(), media_type="text/event-stream")
 ```
 
-- [ ] **Step 2: Write and run failing test for switch-model auth**
+- [x] **Step 2: Write and run failing test for switch-model auth**
 
 ```python
 def test_switch_model_requires_auth(client):
@@ -1457,9 +1457,9 @@ python -m pytest tests/test_portal.py -v -k "switch_model"
 
 Expected: 3 passed
 
-- [ ] **Step 3: Run full suite — confirm 30 passed**
+- [x] **Step 3: Run full suite — confirm 30 passed**
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add -A
@@ -1473,7 +1473,7 @@ git commit -m "feat: add model switch SSE endpoint and helper functions"
 **Files:**
 - Modify: `/opt/dc1-portal/templates/domain.html`
 
-- [ ] **Step 1: Replace domain.html with panel-aware version**
+- [x] **Step 1: Replace domain.html with panel-aware version**
 
 ```html
 {% extends "base.html" %}
@@ -1636,7 +1636,7 @@ async function runBackup() {
 {% endblock %}
 ```
 
-- [ ] **Step 2: Run full test suite**
+- [x] **Step 2: Run full test suite**
 
 ```bash
 cd /home/charles/projects/unsloth && python -m pytest tests/test_portal.py -v
@@ -1644,7 +1644,7 @@ cd /home/charles/projects/unsloth && python -m pytest tests/test_portal.py -v
 
 Expected: 30 passed
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add -A
@@ -1658,7 +1658,7 @@ git commit -m "feat: wire panels into domain.html — GPU/LiteLLM on LLM tab, di
 **Files:**
 - Modify: `/etc/sudoers.d/dc1-portal`
 
-- [ ] **Step 1: Write sudoers addition script to /tmp**
+- [x] **Step 1: Write sudoers addition script to /tmp**
 
 Write `/tmp/update-sudoers-phase3.sh`:
 
@@ -1695,7 +1695,7 @@ append_if_missing "charles ALL=(ALL) NOPASSWD: /usr/bin/ln -sf * /models/llama-c
 visudo -c && echo "Sudoers OK"
 ```
 
-- [ ] **Step 2: Run script as user (requires sudo)**
+- [x] **Step 2: Run script as user (requires sudo)**
 
 ```bash
 sudo bash /tmp/update-sudoers-phase3.sh
@@ -1703,7 +1703,7 @@ sudo bash /tmp/update-sudoers-phase3.sh
 
 Expected: `Sudoers OK`
 
-- [ ] **Step 3: Verify smartctl rule works**
+- [x] **Step 3: Verify smartctl rule works**
 
 ```bash
 sudo smartctl -H /dev/sda 2>&1 | head -5
@@ -1717,7 +1717,7 @@ Expected: no "password" prompt, output contains SMART info
 
 **Files:** Deploy from repo to `/opt/dc1-portal`
 
-- [ ] **Step 1: Deploy logo and install psutil**
+- [x] **Step 1: Deploy logo and install psutil**
 
 All editable files (main.py, templates/, static/ JS and CSS) are edited directly at `/opt/dc1-portal` throughout this plan — no copy step is needed for them. The only deployment actions at this point are the logo (a binary asset from the reference directory) and the psutil package:
 
@@ -1734,7 +1734,7 @@ ls /opt/dc1-portal/static/panels.js
 ls /opt/dc1-portal/static/model-switch.js
 ```
 
-- [ ] **Step 2: Restart portal service**
+- [x] **Step 2: Restart portal service**
 
 ```bash
 sudo systemctl restart dc1-portal
@@ -1744,7 +1744,7 @@ sudo systemctl is-active dc1-portal
 
 Expected: `active`
 
-- [ ] **Step 3: Smoke test — logo served**
+- [x] **Step 3: Smoke test — logo served**
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}" http://localhost:8500/static/logo.png
@@ -1752,7 +1752,7 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost:8500/static/logo.png
 
 Expected: `200`
 
-- [ ] **Step 4: Smoke test — GPU panel returns data (requires auth cookie)**
+- [x] **Step 4: Smoke test — GPU panel returns data (requires auth cookie)**
 
 Open `http://dc1.seabryd.local:8500` in browser, log in, navigate to LLM tab. Confirm:
 - GPU Status panel loads with V100 data (4 cards)
@@ -1772,7 +1772,7 @@ Navigate to Dashboard (`/`). Confirm:
 - SeaBryd Inc. logo hero is displayed prominently
 - All other pages show compact logo in nav bar
 
-- [ ] **Step 5: Run full test suite one final time**
+- [x] **Step 5: Run full test suite one final time**
 
 ```bash
 cd /home/charles/projects/unsloth && python -m pytest tests/test_portal.py -v
@@ -1780,7 +1780,7 @@ cd /home/charles/projects/unsloth && python -m pytest tests/test_portal.py -v
 
 Expected: 30 passed
 
-- [ ] **Step 6: Final commit**
+- [x] **Step 6: Final commit**
 
 ```bash
 git add -A
