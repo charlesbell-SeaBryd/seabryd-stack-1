@@ -215,6 +215,10 @@ def test_panel_disk_returns_mount_list(client, monkeypatch):
     data = resp.json()
     assert "mounts" in data
     assert any(m["mount"] == "/home" for m in data["mounts"])
+    assert any(m["mount"] == "/models" for m in data["mounts"])
+    home = next(m for m in data["mounts"] if m["mount"] == "/home")
+    assert home["use_pct"] == "50%"
+    assert home["avail"] == "900G"
 
 
 def test_panel_drives_requires_auth(client):
@@ -242,3 +246,4 @@ def test_panel_drives_returns_health(client, monkeypatch):
     assert "drives" in data
     assert data["drives"][0]["device"] == "/dev/sda"
     assert data["drives"][0]["health"] == "PASSED"
+    assert len(data["drives"]) == 1
