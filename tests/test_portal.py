@@ -357,3 +357,19 @@ def test_kopia_backup_now_starts_service(client, monkeypatch):
     resp = client.post("/api/kopia/backup-now", cookies=login.cookies)
     assert resp.status_code == 200
     assert resp.json()["status"] == "started"
+
+
+def test_kopia_backup_now_returns_500_on_failure(client, monkeypatch):
+    import asyncio
+
+    async def fake_exec(*args, **kwargs):
+        class FakeProc:
+            async def communicate(self): return b"", b"Unit not found."
+            returncode = 1
+        return FakeProc()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.post("/api/kopia/backup-now", cookies=login.cookies)
+    assert resp.status_code == 500
+    assert "Unit not found" in resp.json()["detail"]
