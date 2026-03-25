@@ -309,3 +309,51 @@ def test_panel_system_returns_resource_data(client, monkeypatch):
     assert "uptime_human" in data
     assert data["cpu_pct"] == 15.5
     assert data["uptime_human"] == "1d 0h 0m"
+
+
+def test_models_available_requires_auth(client):
+    resp = client.get("/api/models/available")
+    assert resp.status_code == 401
+
+
+def test_models_available_returns_model_list(client, tmp_path, monkeypatch):
+    import main as main_mod, pathlib
+
+    hub = tmp_path / "hub"
+    hub.mkdir()
+    (hub / "ModelA.gguf").touch()
+    (hub / "ModelB.gguf").touch()
+
+    monkeypatch.setattr(main_mod, "MODELS_HUB", hub)
+    monkeypatch.setattr(main_mod, "MODELS_SYMLINK_CODER",
+                        hub / "ModelA.gguf")
+    monkeypatch.setattr(main_mod, "MODELS_SYMLINK_REASONER",
+                        hub / "ModelB.gguf")
+
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.get("/api/models/available", cookies=login.cookies)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert set(data["models"]) == {"ModelA.gguf", "ModelB.gguf"}
+    assert "active" in data
+
+
+def test_kopia_backup_now_requires_auth(client):
+    resp = client.post("/api/kopia/backup-now")
+    assert resp.status_code == 401
+
+
+def test_kopia_backup_now_starts_service(client, monkeypatch):
+    import asyncio
+
+    async def fake_exec(*args, **kwargs):
+        class FakeProc:
+            async def communicate(self): return b"", b""
+            returncode = 0
+        return FakeProc()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.post("/api/kopia/backup-now", cookies=login.cookies)
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "started"
