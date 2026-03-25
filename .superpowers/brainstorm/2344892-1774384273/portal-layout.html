@@ -1,0 +1,114 @@
+<h2>Web Portal — Layout Options</h2>
+<p class="subtitle">Both have the same features. The difference is navigation style.</p>
+
+<div class="cards">
+
+  <div class="card" data-choice="sidebar" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#0d1117;border-radius:6px;padding:10px;font-size:11px;font-family:sans-serif;">
+      <div style="display:flex;height:220px;gap:0;border:1px solid #30363d;border-radius:4px;overflow:hidden;">
+        <!-- Sidebar -->
+        <div style="width:130px;background:#161b22;border-right:1px solid #30363d;padding:8px 0;flex-shrink:0;">
+          <div style="padding:8px 10px;color:#58a6ff;font-weight:bold;font-size:10px;border-bottom:1px solid #30363d;margin-bottom:6px;">dc1.seabryd.local</div>
+          <div style="padding:4px 10px;color:#c9d1d9;background:#21262d;">⚡ Dashboard</div>
+          <div style="padding:4px 10px;color:#8b949e;margin-top:4px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;">LLM</div>
+          <div style="padding:4px 10px;color:#c9d1d9;">🤖 Models</div>
+          <div style="padding:4px 10px;color:#c9d1d9;">📊 Monitor</div>
+          <div style="padding:4px 10px;color:#8b949e;margin-top:4px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;">Media</div>
+          <div style="padding:4px 10px;color:#c9d1d9;">🎬 Jellyfin</div>
+          <div style="padding:4px 10px;color:#8b949e;margin-top:4px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;">Backup</div>
+          <div style="padding:4px 10px;color:#c9d1d9;">💾 Storage</div>
+          <div style="padding:4px 10px;color:#8b949e;margin-top:4px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;">Wiki</div>
+          <div style="padding:4px 10px;color:#c9d1d9;">📖 Docs</div>
+        </div>
+        <!-- Main content -->
+        <div style="flex:1;padding:10px;background:#0d1117;overflow:hidden;">
+          <div style="color:#c9d1d9;font-weight:bold;margin-bottom:8px;font-size:12px;">Service Status</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+            <div style="background:#161b22;border:1px solid #30363d;border-radius:3px;padding:5px;font-size:10px;">
+              <span style="color:#2ea043;">●</span> <span style="color:#c9d1d9;">Coder</span><br>
+              <span style="color:#8b949e;font-size:9px;">Qwen3-80B · GPU 1,2</span>
+            </div>
+            <div style="background:#161b22;border:1px solid #30363d;border-radius:3px;padding:5px;font-size:10px;">
+              <span style="color:#2ea043;">●</span> <span style="color:#c9d1d9;">Reasoner</span><br>
+              <span style="color:#8b949e;font-size:9px;">DS-R1 · GPU 3,4</span>
+            </div>
+            <div style="background:#161b22;border:1px solid #30363d;border-radius:3px;padding:5px;font-size:10px;">
+              <span style="color:#2ea043;">●</span> <span style="color:#c9d1d9;">Jellyfin</span><br>
+              <span style="color:#8b949e;font-size:9px;">:8096 · healthy</span>
+            </div>
+            <div style="background:#161b22;border:1px solid #30363d;border-radius:3px;padding:5px;font-size:10px;">
+              <span style="color:#f0e68c;">●</span> <span style="color:#c9d1d9;">Kopia</span><br>
+              <span style="color:#8b949e;font-size:9px;">idle · last 2h ago</span>
+            </div>
+          </div>
+          <div style="margin-top:8px;color:#c9d1d9;font-weight:bold;font-size:11px;">Quick Links</div>
+          <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;">
+            <span style="background:#1f6feb;color:#fff;padding:2px 6px;border-radius:3px;font-size:9px;">Open WebUI :3000</span>
+            <span style="background:#1f6feb;color:#fff;padding:2px 6px;border-radius:3px;font-size:9px;">Jellyfin :8096</span>
+            <span style="background:#1f6feb;color:#fff;padding:2px 6px;border-radius:3px;font-size:9px;">Kopia :51515</span>
+            <span style="background:#1f6feb;color:#fff;padding:2px 6px;border-radius:3px;font-size:9px;">Portainer :9443</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A — Sidebar navigation</h3>
+      <p>Persistent left sidebar with sections always visible. Click any page directly. Best for frequent navigation between domains.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="topnav" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#0d1117;border-radius:6px;padding:10px;font-size:11px;font-family:sans-serif;">
+      <div style="border:1px solid #30363d;border-radius:4px;overflow:hidden;font-size:10px;">
+        <!-- Top nav -->
+        <div style="background:#161b22;border-bottom:1px solid #30363d;padding:6px 10px;display:flex;gap:16px;align-items:center;">
+          <span style="color:#58a6ff;font-weight:bold;">dc1</span>
+          <span style="color:#c9d1d9;border-bottom:2px solid #58a6ff;padding-bottom:2px;">Dashboard</span>
+          <span style="color:#8b949e;">LLM</span>
+          <span style="color:#8b949e;">Media</span>
+          <span style="color:#8b949e;">Backup</span>
+          <span style="color:#8b949e;">System</span>
+          <span style="color:#8b949e;">Wiki</span>
+        </div>
+        <!-- Dashboard cards -->
+        <div style="padding:10px;background:#0d1117;">
+          <div style="color:#c9d1d9;font-weight:bold;margin-bottom:8px;font-size:11px;">All Services</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;">
+            <div style="background:#161b22;border:1px solid #2ea043;border-radius:3px;padding:5px;">
+              <div style="color:#2ea043;font-size:9px;">● RUNNING</div>
+              <div style="color:#c9d1d9;font-weight:bold;font-size:10px;">LLM Coder</div>
+              <div style="color:#8b949e;font-size:9px;">Qwen3-80B</div>
+              <div style="display:flex;gap:3px;margin-top:4px;">
+                <span style="background:#21262d;color:#f85149;padding:1px 5px;border-radius:2px;font-size:8px;cursor:pointer;">Stop</span>
+                <span style="background:#21262d;color:#8b949e;padding:1px 5px;border-radius:2px;font-size:8px;cursor:pointer;">Logs</span>
+              </div>
+            </div>
+            <div style="background:#161b22;border:1px solid #2ea043;border-radius:3px;padding:5px;">
+              <div style="color:#2ea043;font-size:9px;">● RUNNING</div>
+              <div style="color:#c9d1d9;font-weight:bold;font-size:10px;">Jellyfin</div>
+              <div style="color:#8b949e;font-size:9px;">:8096 · healthy</div>
+              <div style="display:flex;gap:3px;margin-top:4px;">
+                <span style="background:#21262d;color:#f85149;padding:1px 5px;border-radius:2px;font-size:8px;">Stop</span>
+                <span style="background:#1f6feb;color:#fff;padding:1px 5px;border-radius:2px;font-size:8px;">Open ↗</span>
+              </div>
+            </div>
+            <div style="background:#161b22;border:1px solid #f0e68c;border-radius:3px;padding:5px;">
+              <div style="color:#f0e68c;font-size:9px;">● IDLE</div>
+              <div style="color:#c9d1d9;font-weight:bold;font-size:10px;">Kopia</div>
+              <div style="color:#8b949e;font-size:9px;">last: 2h ago</div>
+              <div style="display:flex;gap:3px;margin-top:4px;">
+                <span style="background:#238636;color:#fff;padding:1px 5px;border-radius:2px;font-size:8px;">Run Now</span>
+                <span style="background:#1f6feb;color:#fff;padding:1px 5px;border-radius:2px;font-size:8px;">Open ↗</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B — Top navigation + action cards</h3>
+      <p>Tab bar across the top. Dashboard shows all services as cards with inline Start/Stop/Open buttons. Less clicking to reach common actions.</p>
+    </div>
+  </div>
+
+</div>

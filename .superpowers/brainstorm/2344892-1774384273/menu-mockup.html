@@ -1,0 +1,94 @@
+<h2>dc1-menu — Text Menu Structure</h2>
+<p class="subtitle">Top-level dashboard + four domain submenus. Does this cover everything?</p>
+
+<div class="split" style="gap:16px;align-items:flex-start;">
+
+  <div class="mockup" style="flex:1;">
+    <div class="mockup-header">Top Level (auto-launches on SSH)</div>
+    <div class="mockup-body" style="font-family:monospace;font-size:11.5px;line-height:1.75;background:#0d1117;color:#c9d1d9;padding:14px;border-radius:4px;">
+      <div style="color:#58a6ff;font-weight:bold;">════════════════════════════════</div>
+      <div style="color:#58a6ff;font-weight:bold;">  SeaBryd dc1.seabryd.local</div>
+      <div style="color:#58a6ff;font-weight:bold;">════════════════════════════════</div>
+      <div style="margin-top:6px;color:#8b949e;">  STATUS</div>
+      <div>  <span style="color:#2ea043;">●</span> Coder    running → Qwen3-80B   GPU 1,2</div>
+      <div>  <span style="color:#2ea043;">●</span> Reasoner running → DS-R1       GPU 3,4</div>
+      <div>  <span style="color:#2ea043;">●</span> LiteLLM  running</div>
+      <div>  <span style="color:#2ea043;">●</span> Open WebUI running</div>
+      <div>  <span style="color:#2ea043;">●</span> Jellyfin  running</div>
+      <div>  <span style="color:#f0e68c;">●</span> Kopia     idle    last: 2h ago</div>
+      <div>  <span style="color:#f97316;">●</span> Portainer running</div>
+      <div style="margin-top:8px;color:#8b949e;">  NAVIGATE</div>
+      <div>  <span style="color:#f0e68c;">1)</span> LLM Stack</div>
+      <div>  <span style="color:#f0e68c;">2)</span> Media</div>
+      <div>  <span style="color:#f0e68c;">3)</span> Storage &amp; Backup</div>
+      <div>  <span style="color:#f0e68c;">4)</span> System</div>
+      <div>  <span style="color:#f0e68c;">5)</span> Web UIs — quick links</div>
+      <div>  <span style="color:#f0e68c;">0)</span> Exit to shell</div>
+    </div>
+  </div>
+
+  <div style="flex:1;display:flex;flex-direction:column;gap:12px;">
+
+    <div class="mockup">
+      <div class="mockup-header">1) LLM Stack submenu</div>
+      <div class="mockup-body" style="font-family:monospace;font-size:11px;line-height:1.65;background:#0d1117;color:#c9d1d9;padding:10px;border-radius:4px;">
+        <div>  1) Start/stop coder &amp; reasoner</div>
+        <div>  2) Switch coder model</div>
+        <div>  3) Switch reasoner model</div>
+        <div>  4) Start/stop Unsloth Studio ⚠</div>
+        <div>  5) Live GPU monitor (nvitop)</div>
+        <div>  6) Tail logs (coder/reasoner/litellm)</div>
+        <div>  7) Download model from HuggingFace</div>
+        <div>  8) List models + sizes</div>
+        <div>  9) Run quality tests / MCP test</div>
+        <div>  10) Benchmark (llama-bench)</div>
+        <div>  11) Restart LiteLLM</div>
+        <div>  12) Rebuild llama.cpp</div>
+        <div>  13) Disk usage (/models)</div>
+        <div>  14) GPU assignment reference</div>
+        <div style="color:#8b949e;">  0) ← Back</div>
+      </div>
+    </div>
+
+    <div class="mockup">
+      <div class="mockup-header">2) Media submenu</div>
+      <div class="mockup-body" style="font-family:monospace;font-size:11px;line-height:1.65;background:#0d1117;color:#c9d1d9;padding:10px;border-radius:4px;">
+        <div>  1) Start/stop Jellyfin</div>
+        <div>  2) Tail Jellyfin logs</div>
+        <div>  3) Show media library disk usage</div>
+        <div>  4) Open Jellyfin URL</div>
+        <div style="color:#8b949e;">  0) ← Back</div>
+      </div>
+    </div>
+
+    <div class="mockup">
+      <div class="mockup-header">3) Storage &amp; Backup submenu</div>
+      <div class="mockup-body" style="font-family:monospace;font-size:11px;line-height:1.65;background:#0d1117;color:#c9d1d9;padding:10px;border-radius:4px;">
+        <div>  1) Show mount status (all drives)</div>
+        <div>  2) Show disk usage overview</div>
+        <div>  3) Run Kopia backup now</div>
+        <div>  4) Show last backup status</div>
+        <div>  5) Tail backup logs</div>
+        <div>  6) Run model archiver now</div>
+        <div>  7) Drive health (smartctl)</div>
+        <div>  8) Open Kopia UI URL</div>
+        <div style="color:#8b949e;">  0) ← Back</div>
+      </div>
+    </div>
+
+    <div class="mockup">
+      <div class="mockup-header">4) System submenu</div>
+      <div class="mockup-body" style="font-family:monospace;font-size:11px;line-height:1.65;background:#0d1117;color:#c9d1d9;padding:10px;border-radius:4px;">
+        <div>  1) System resource summary</div>
+        <div>  2) GPU health (nvidia-smi)</div>
+        <div>  3) Cooling status (coolercontrol)</div>
+        <div>  4) NFS / Samba status</div>
+        <div>  5) Open Portainer URL</div>
+        <div>  6) UFW firewall status</div>
+        <div>  7) Tail syslog / kernel log</div>
+        <div style="color:#8b949e;">  0) ← Back</div>
+      </div>
+    </div>
+
+  </div>
+</div>

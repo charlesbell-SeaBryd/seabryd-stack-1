@@ -1,0 +1,73 @@
+<h2>Text Menu — Submenu Structure</h2>
+<p class="subtitle">How should the top-level menu break down into submenus? Pick the depth that feels right.</p>
+
+<div class="cards">
+
+  <div class="card" data-choice="shallow" onclick="toggleSelect(this)">
+    <div class="card-image" style="font-family:monospace;font-size:12px;line-height:1.7;padding:12px;background:#0d1117;color:#c9d1d9;border-radius:6px;">
+      <div style="color:#58a6ff;font-weight:bold;">SeaBryd Server — dc1.seabryd.local</div>
+      <div style="color:#8b949e;">─────────────────────────────────</div>
+      <div>  <span style="color:#f0e68c;">1)</span> LLM Stack</div>
+      <div>  <span style="color:#f0e68c;">2)</span> Media (Jellyfin)</div>
+      <div>  <span style="color:#f0e68c;">3)</span> Storage &amp; Backup</div>
+      <div>  <span style="color:#f0e68c;">4)</span> System</div>
+      <div>  <span style="color:#f0e68c;">0)</span> Exit</div>
+      <div style="color:#8b949e;margin-top:8px;">▶ LLM Stack submenu:</div>
+      <div>    1) Start/Stop servers</div>
+      <div>    2) Switch models</div>
+      <div>    3) Monitor &amp; logs</div>
+      <div>    4) Downloads</div>
+      <div>    5) Test &amp; bench</div>
+      <div>    6) Maintenance</div>
+      <div>    7) Reference</div>
+    </div>
+    <div class="card-body">
+      <h3>A — Shallow (2 levels)</h3>
+      <p>Top menu → Domain submenu → Action. Every action is at most 2 keypresses from the top. Simple and predictable.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="deep" onclick="toggleSelect(this)">
+    <div class="card-image" style="font-family:monospace;font-size:12px;line-height:1.7;padding:12px;background:#0d1117;color:#c9d1d9;border-radius:6px;">
+      <div style="color:#58a6ff;font-weight:bold;">SeaBryd Server — dc1.seabryd.local</div>
+      <div style="color:#8b949e;">─────────────────────────────────</div>
+      <div>  <span style="color:#f0e68c;">1)</span> LLM Stack ▶</div>
+      <div>  <span style="color:#f0e68c;">2)</span> Media ▶</div>
+      <div>  <span style="color:#f0e68c;">3)</span> Storage &amp; Backup ▶</div>
+      <div>  <span style="color:#f0e68c;">4)</span> System ▶</div>
+      <div style="color:#8b949e;margin-top:8px;">▶ LLM Stack → Monitor:</div>
+      <div>    1) Live GPU (nvitop)</div>
+      <div>    2) Coder logs</div>
+      <div>    3) Reasoner logs</div>
+      <div>    4) LiteLLM logs</div>
+      <div style="color:#8b949e;margin-top:6px;">▶ LLM Stack → Control:</div>
+      <div>    1) Start coder</div>
+      <div>    2) Stop coder ...</div>
+    </div>
+    <div class="card-body">
+      <h3>B — Deep (3 levels)</h3>
+      <p>Top → Domain → Category → Action. More navigation steps, but each screen is shorter. Better for large future growth.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="dashboard" onclick="toggleSelect(this)">
+    <div class="card-image" style="font-family:monospace;font-size:12px;line-height:1.7;padding:12px;background:#0d1117;color:#c9d1d9;border-radius:6px;">
+      <div style="color:#58a6ff;font-weight:bold;">SeaBryd Server — dc1.seabryd.local</div>
+      <div style="color:#8b949e;">─────────────────────────────────</div>
+      <div>  <span style="color:#2ea043;">●</span> Coder  running → Qwen3-80B    GPU 1,2</div>
+      <div>  <span style="color:#2ea043;">●</span> Reason running → DeepSeek-R1  GPU 3,4</div>
+      <div>  <span style="color:#2ea043;">●</span> Jellyf running → :8096</div>
+      <div>  <span style="color:#f0e68c;">●</span> Kopia  idle    → last 2h ago</div>
+      <div style="color:#8b949e;margin-top:6px;">─── LLM ─── Media ─── Backup ─── System ──</div>
+      <div>  <span style="color:#f0e68c;">1)</span> LLM Stack</div>
+      <div>  <span style="color:#f0e68c;">2)</span> Media</div>
+      <div>  <span style="color:#f0e68c;">3)</span> Storage &amp; Backup</div>
+      <div>  <span style="color:#f0e68c;">4)</span> System</div>
+    </div>
+    <div class="card-body">
+      <h3>C — Dashboard top level</h3>
+      <p>Top screen shows live status for ALL services at a glance, then navigate into domains. Status always visible at the top regardless of which submenu you open.</p>
+    </div>
+  </div>
+
+</div>
