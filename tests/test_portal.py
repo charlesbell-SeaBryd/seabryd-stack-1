@@ -321,8 +321,8 @@ def test_models_available_returns_model_list(client, tmp_path, monkeypatch):
 
     hub = tmp_path / "hub"
     hub.mkdir()
-    (hub / "ModelA.gguf").touch()
-    (hub / "ModelB.gguf").touch()
+    (hub / "ModelA.gguf").write_bytes(b"\x00" * (1024 * 1024 * 100))  # 100MB
+    (hub / "ModelB.gguf").write_bytes(b"\x00" * (1024 * 1024 * 200))  # 200MB
 
     monkeypatch.setattr(main_mod, "MODELS_HUB", hub)
     monkeypatch.setattr(main_mod, "MODELS_SYMLINK_CODER",
@@ -334,8 +334,15 @@ def test_models_available_returns_model_list(client, tmp_path, monkeypatch):
     resp = client.get("/api/models/available", cookies=login.cookies)
     assert resp.status_code == 200
     data = resp.json()
-    assert set(data["models"]) == {"ModelA.gguf", "ModelB.gguf"}
+    # Models should be list of objects with name and size_gb
+    assert isinstance(data["models"], list)
+    assert all("name" in m and "size_gb" in m for m in data["models"])
+    names = {m["name"] for m in data["models"]}
+    assert names == {"ModelA.gguf", "ModelB.gguf"}
     assert "active" in data
+    # Verify size is computed (100MB = 0.1 GB)
+    model_a = next(m for m in data["models"] if m["name"] == "ModelA.gguf")
+    assert model_a["size_gb"] == 0.1
 
 
 def test_kopia_backup_now_requires_auth(client):
