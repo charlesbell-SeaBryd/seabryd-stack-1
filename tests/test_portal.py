@@ -277,6 +277,8 @@ def test_panel_nfs_samba_returns_structure(client, monkeypatch):
     data = resp.json()
     assert "nfs_exports" in data
     assert "samba_shares" in data
+    assert "/srv/nfs 192.168.1.0/24" in data["nfs_exports"]
+    assert any("data" in s for s in data["samba_shares"])
 
 
 def test_panel_system_requires_auth(client):
@@ -305,3 +307,5 @@ def test_panel_system_returns_resource_data(client, monkeypatch):
     assert "ram_used_gb" in data
     assert "load_1m" in data
     assert "uptime_human" in data
+    assert data["cpu_pct"] == 15.5
+    assert data["uptime_human"] == "1d 0h 0m"
