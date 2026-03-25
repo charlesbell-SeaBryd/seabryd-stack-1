@@ -33,30 +33,30 @@ sudo chown -R charles:charles /mnt/backups/kopia-repo/
 
 Restores uniform ownership so `kopia repository status` succeeds and the server exits its restart loop.
 
-### Change 2 — `kopia-backup.service`: add `ExecStartPost` chown
+### Change 2 — `kopia-backup.service`: add `ExecStopPost` chown
 
-The backup script (`/usr/local/bin/kopia-backup.sh`) intentionally runs as root to access system directories (`/etc`, `/opt`, `/business`, `/models`, `/mnt/storage`). We keep root, but add an `ExecStartPost` that restores ownership after each run:
+The backup script (`/usr/local/bin/kopia-backup.sh`) intentionally runs as root to access system directories (`/etc`, `/opt`, `/business`, `/models`, `/mnt/storage`). We keep root, but add an `ExecStopPost` that restores ownership after each run regardless of exit code:
 
 ```ini
-ExecStartPost=chown -R charles:charles /mnt/backups/kopia-repo/
+ExecStopPost=chown -R charles:charles /mnt/backups/kopia-repo/
 ```
 
-This runs as root (same as the service), so it has permission to chown. It fires after the backup completes, keeping the repo permanently readable by `charles`.
+`ExecStopPost` (unlike `ExecStartPost`) fires whether or not the service exits successfully. This is critical: a partial backup run that fails midway can still write root-owned blobs, which is exactly when the repair is needed most.
 
-Also add `Environment=HOME=/home/charles` so kopia can locate `~/.config/kopia/repository.config` in the minimal systemd environment. The resulting `[Service]` block:
+This runs as root (same as the service), so it has permission to chown. It keeps the repo permanently readable by `charles` after every run, successful or not.
+
+The resulting `[Service]` block:
 
 ```ini
 [Service]
 Type=oneshot
-User=             # (remove / leave absent — intentionally root)
-Environment=HOME=/home/charles
 ExecStart=/usr/local/bin/kopia-backup.sh
-ExecStartPost=chown -R charles:charles /mnt/backups/kopia-repo/
+ExecStopPost=chown -R charles:charles /mnt/backups/kopia-repo/
 StandardOutput=append:/var/log/kopia-backup.log
 StandardError=append:/var/log/kopia-backup.log
 ```
 
-### Change 3 — Add `kopia-backup` to `services.yaml`
+### Change 3 — Add `kopia-backup` to `services.yaml` and regenerate sudoers
 
 Add to the backup domain in `/etc/dc1/services.yaml`:
 
@@ -71,7 +71,21 @@ Add to the backup domain in `/etc/dc1/services.yaml`:
     enabled_at_boot: false
 ```
 
-Then re-run `task8-portal-service.sh` to regenerate `/etc/sudoers.d/dc1-portal` with the `start` permission for `kopia-backup.service`.
+Then regenerate **only** the sudoers file — do not re-run the full `task8-portal-service.sh`, as that script also rewrites and restarts `dc1-portal.service`, causing a portal outage. Instead, run just the sudoers portion:
+
+```bash
+python3 - << 'EOF'
+import yaml
+with open('/etc/dc1/services.yaml') as f:
+    data = yaml.safe_load(f)
+units = [s['unit'] for s in data['services'] if s.get('unit') and s['unit'] not in (None, 'None', 'null')]
+for u in units:
+    for action in ['start', 'stop', 'restart']:
+        print(f"charles ALL=(ALL) NOPASSWD: /usr/bin/systemctl {action} {u}")
+EOF
+```
+
+Pipe the output to `sudo tee /etc/sudoers.d/dc1-portal`, set `440`, and validate with `sudo visudo -c -f /etc/sudoers.d/dc1-portal`.
 
 ### Change 4 — Reload and restart
 
@@ -80,7 +94,7 @@ sudo systemctl daemon-reload
 sudo systemctl restart kopia-server.service
 ```
 
-Clears the restart loop and picks up the updated `kopia-backup.service` unit.
+`daemon-reload` is required to pick up the edits to **both** `kopia-backup.service` (Change 2) and for systemd to re-evaluate `kopia-server.service`'s restart state. Restarting `kopia-server.service` clears the 165-restart counter and starts fresh now that the repo is readable.
 
 ### Change 5 — Add logrotate for `/var/log/kopia-backup.log`
 
@@ -102,8 +116,9 @@ Create `/etc/logrotate.d/kopia-backup`:
 1. `systemctl status kopia-server.service` → `active (running)`
 2. `kopia repository status` (as charles) → exits 0
 3. Web UI Backup Now → `POST /api/kopia/backup-now` → `{"status": "started"}`
-4. `sudo systemctl start kopia-backup.service` → exits 0, log appended to `/var/log/kopia-backup.log`
-5. After backup completes: `ls -la /mnt/backups/kopia-repo/x/n0_/` → all files owned by `charles:charles`
+4. `sudo systemctl start kopia-backup.service` → service starts; wait for completion with `journalctl -fu kopia-backup.service`
+5. Confirm backup completed: `tail /var/log/kopia-backup.log` shows "COMPLETED SUCCESSFULLY" or "COMPLETED WITH FAILURES"
+6. After backup completes: `ls -la /mnt/backups/kopia-repo/x/n0_/` → all files owned by `charles:charles` (confirms `ExecStopPost` fired)
 
 ### Note on timer catch-up
 
@@ -117,6 +132,7 @@ Create `/etc/logrotate.d/kopia-backup`:
 - `kopia-server.service` — already correctly configured with `User=charles`.
 - `kopia-backup.sh` script — no changes.
 - `kopia-backup.timer` — no changes.
+- `Environment=HOME=/home/charles` is **not** added to `kopia-backup.service` — the backup script has been running successfully as root without it (confirmed by the charles-owned blobs from 2026-03-24 11:18), so kopia resolves the config correctly in the root environment. Adding it is unnecessary.
 
 ---
 
