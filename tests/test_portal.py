@@ -247,3 +247,61 @@ def test_panel_drives_returns_health(client, monkeypatch):
     assert data["drives"][0]["device"] == "/dev/sda"
     assert data["drives"][0]["health"] == "PASSED"
     assert len(data["drives"]) == 1
+
+
+def test_panel_nfs_samba_requires_auth(client):
+    resp = client.get("/api/panel/nfs-samba")
+    assert resp.status_code == 401
+
+
+def test_panel_nfs_samba_returns_structure(client, monkeypatch):
+    import asyncio
+
+    call_count = 0
+    async def fake_exec(*args, **kwargs):
+        nonlocal call_count
+        call_count += 1
+        class FakeProc:
+            async def communicate(self):
+                if call_count == 1:  # showmount
+                    return b"Export list for localhost:\n/srv/nfs 192.168.1.0/24\n", b""
+                else:  # smbstatus
+                    return b"Service      pid     Machine       Connected at\n---\ndata  1234  client  Mon Mar 24\n", b""
+            returncode = 0
+        return FakeProc()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.get("/api/panel/nfs-samba", cookies=login.cookies)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "nfs_exports" in data
+    assert "samba_shares" in data
+
+
+def test_panel_system_requires_auth(client):
+    resp = client.get("/api/panel/system")
+    assert resp.status_code == 401
+
+
+def test_panel_system_returns_resource_data(client, monkeypatch):
+    import main as main_mod
+    import psutil as ps
+
+    monkeypatch.setattr(ps, "cpu_percent", lambda interval=None: 15.5)
+    monkeypatch.setattr(ps, "virtual_memory", lambda: type("M", (), {
+        "used": 48 * 1024**3, "total": 128 * 1024**3
+    })())
+    monkeypatch.setattr(ps, "getloadavg", lambda: (2.1, 1.8, 1.5))
+    monkeypatch.setattr(ps, "boot_time", lambda: 0.0)
+    import time
+    monkeypatch.setattr(time, "time", lambda: 86400.0)  # 1 day uptime
+
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.get("/api/panel/system", cookies=login.cookies)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "cpu_pct" in data
+    assert "ram_used_gb" in data
+    assert "load_1m" in data
+    assert "uptime_human" in data
