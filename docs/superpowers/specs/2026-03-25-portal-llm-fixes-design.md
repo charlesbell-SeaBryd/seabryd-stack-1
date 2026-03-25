@@ -50,7 +50,9 @@ Five issues with the LLM management interfaces need fixing:
 }
 ```
 
-The `models` field changes from a flat string array to an array of objects with `name` and `size_gb`. Both the model-picker JS and any existing consumers must handle this.
+The `models` field changes from a flat string array to an array of objects with `name` and `size_gb`. This is an internal-only API with no external consumers — only `model-switch.js` calls it. The JS will be updated in the same change.
+
+**Size computation:** Use `p.stat().st_size` (cheap filesystem call) and convert: `round(p.stat().st_size / (1024**3), 1)`.
 
 ---
 
@@ -71,14 +73,19 @@ The existing sudoers file likely only covers `systemctl start/stop/restart` for 
 
 ```
 # Model switching — symlink management
-charles ALL=(ALL) NOPASSWD: /usr/bin/ln -sf /models/huggingface/hub/*.gguf /models/llama-cpp/current-coder.gguf
-charles ALL=(ALL) NOPASSWD: /usr/bin/ln -sf /models/huggingface/hub/*.gguf /models/llama-cpp/current-reasoner.gguf
+# Note: GGUF files are stored flat in /models/huggingface/hub/ (no subdirectories).
+# The portal validates model existence before calling ln, so the glob is safe.
+charles ALL=(ALL) NOPASSWD: /usr/bin/ln -sf /models/huggingface/hub/* /models/llama-cpp/current-coder.gguf
+charles ALL=(ALL) NOPASSWD: /usr/bin/ln -sf /models/huggingface/hub/* /models/llama-cpp/current-reasoner.gguf
 
 # Model switching — service file rewrite
 charles ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/systemd/system/llm-coder.service
 charles ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/systemd/system/llm-reasoner.service
 
 # Model switching — LiteLLM config update
+# Accepted risk: allows any sed -i expression against this one file.
+# The file is not security-sensitive (model aliases only) and the portal
+# constructs the sed pattern programmatically from validated model names.
 charles ALL=(ALL) NOPASSWD: /usr/bin/sed -i * /home/charles/litellm_config.yaml
 
 # Systemd control
@@ -93,11 +100,14 @@ charles ALL=(ALL) NOPASSWD: /usr/bin/systemctl start litellm.service
 charles ALL=(ALL) NOPASSWD: /usr/bin/systemctl stop litellm.service
 charles ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart litellm.service
 charles ALL=(ALL) NOPASSWD: /usr/bin/systemctl start kopia-backup.service
+
+# Drive health checks (used by /api/panel/drives)
+charles ALL=(ALL) NOPASSWD: /usr/sbin/smartctl -H *
 ```
 
-**Note:** The existing sudoers file must be read first (requires root) to avoid duplicating rules. The implementation step will `sudo cat` it, diff, and append only what's missing.
+**Note:** The existing sudoers file must be read first (requires root) to avoid duplicating rules. The implementation step will `sudo cat` it, diff, and append only what's missing. If the file does not exist, create it fresh.
 
-**Validation:** After updating, run `sudo -l -U charles` to verify all commands are listed as NOPASSWD.
+**Validation:** After updating, run `sudo visudo -c -f /etc/sudoers.d/dc1-portal` to syntax-check, then `sudo -l -U charles` to verify all commands are listed as NOPASSWD.
 
 ---
 
@@ -184,7 +194,11 @@ Each sub-submenu follows the same pattern: clear screen, header, numbered option
 
 Implementation: After getting `coder_s`/`reasoner_s`, if status is "active", call `get_model_name` with the appropriate port and append to the display line.
 
-The `switch_model()` function already shows "Currently loaded" via `get_model_name` — no change needed there.
+**Note:** The existing `get_model_name` bash function returns the raw model `id` from llama.cpp's `/v1/models` endpoint, which may be a full file path. The function must be updated to strip the path prefix and `.gguf` suffix using `basename` and parameter expansion so the display is clean (e.g., `Qwen3-Coder-Next-80B-Q4_K_M` not `/models/huggingface/hub/Qwen3-Coder-Next-80B-Q4_K_M.gguf`).
+
+**Note:** `show_dashboard_status()` (the main menu's status display) already has this model-name-on-active behavior. Fix 4 adds the same to the LLM submenu's own status header.
+
+The `switch_model()` function already shows "Currently loaded" via `get_model_name` — no change needed there beyond the output cleanup above.
 
 **File changed:** `/usr/local/bin/dc1-menu` (within the new `menu_llm()` status header)
 
@@ -240,3 +254,11 @@ If any future endpoints return absolute timestamps, they should follow the same 
 - **Fix 3:** SSH to dc1, run `dc1-menu`, navigate to LLM > each sub-submenu. Verify all items fit on screen.
 - **Fix 4:** With coder active, verify LLM main screen shows model name. With reasoner stopped, verify it shows only "inactive".
 - **Fix 5:** Verify Kopia last backup timestamp shows EST/EDT. Check any other absolute timestamps in the portal.
+
+---
+
+## Implementation Order
+
+Fix 2 (sudoers) must be applied before Fix 1 (model picker modal) can be tested end-to-end, since model switching requires the sudo rules. Fixes 3+4 (text menu) are independent of the web UI fixes and can be done in parallel. Fix 5 (EST) is independent of all others.
+
+Recommended order: **2 → 5 → 1 → 3+4** (or 3+4 in parallel with 1).
