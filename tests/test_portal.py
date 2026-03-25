@@ -339,10 +339,14 @@ def test_models_available_returns_model_list(client, tmp_path, monkeypatch):
     assert all("name" in m and "size_gb" in m for m in data["models"])
     names = {m["name"] for m in data["models"]}
     assert names == {"ModelA.gguf", "ModelB.gguf"}
-    assert "active" in data
+    assert data["active"]["coder"] == "ModelA.gguf"
+    assert data["active"]["reasoner"] == "ModelB.gguf"
     # Verify size is computed (100MB = 0.1 GB)
     model_a = next(m for m in data["models"] if m["name"] == "ModelA.gguf")
     assert model_a["size_gb"] == 0.1
+    # Verify sort order
+    model_names = [m["name"] for m in data["models"]]
+    assert model_names == sorted(model_names)
 
 
 def test_kopia_backup_now_requires_auth(client):
