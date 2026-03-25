@@ -373,3 +373,29 @@ def test_kopia_backup_now_returns_500_on_failure(client, monkeypatch):
     resp = client.post("/api/kopia/backup-now", cookies=login.cookies)
     assert resp.status_code == 500
     assert "Unit not found" in resp.json()["detail"]
+
+
+def test_switch_model_requires_auth(client):
+    resp = client.post("/api/service/llm-coder/switch-model?model=test.gguf")
+    assert resp.status_code == 401
+
+
+def test_switch_model_404_for_non_llm_service(client):
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.post(
+        "/api/service/test-svc/switch-model?model=test.gguf",
+        cookies=login.cookies,
+    )
+    assert resp.status_code == 404
+
+
+def test_switch_model_400_for_missing_model(client, monkeypatch):
+    import main as main_mod, pathlib
+    # Point MODELS_HUB to empty temp dir so model won't exist
+    monkeypatch.setattr(main_mod, "MODELS_HUB", pathlib.Path("/tmp/nonexistent_hub"))
+    login = client.post("/login", data={"password": "testpass"})
+    resp = client.post(
+        "/api/service/llm-coder/switch-model?model=NoSuchModel.gguf",
+        cookies=login.cookies,
+    )
+    assert resp.status_code == 400
