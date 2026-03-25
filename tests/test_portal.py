@@ -410,3 +410,28 @@ def test_switch_model_400_for_missing_model(client, monkeypatch):
         cookies=login.cookies,
     )
     assert resp.status_code == 400
+
+
+def test_kopia_last_backup_returns_est(tmp_path, monkeypatch):
+    """_kopia_last_backup should convert UTC log timestamps to Eastern time."""
+    import main as main_mod
+    import pathlib
+
+    log_dir = tmp_path / ".cache" / "kopia" / "cli-logs"
+    log_dir.mkdir(parents=True)
+
+    # Write a fake log with a known UTC timestamp
+    # 2026-03-24T15:18:35Z UTC = 2026-03-24 11:18:35 EDT (DST active in March)
+    log_file = log_dir / "20260324T151835Z-snapshot-create.0.log"
+    log_file.write_text(
+        "2026-03-24T15:18:35.287034Z INFO kopia/cli Created snapshot with root abc123\n"
+    )
+
+    monkeypatch.setattr(pathlib.Path, "home", lambda: tmp_path)
+
+    result = main_mod._kopia_last_backup()
+    assert result is not None
+    assert "EDT" in result or "EST" in result
+    assert "UTC" not in result
+    # 15:18 UTC -> 11:18 EDT
+    assert "11:18:35" in result
