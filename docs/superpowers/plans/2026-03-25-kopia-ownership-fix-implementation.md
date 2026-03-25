@@ -184,13 +184,13 @@ sudo visudo -c -f /etc/sudoers.d/dc1-portal
 
 Expected: `sudo visudo` prints `/etc/sudoers.d/dc1-portal: parsed OK`
 
-- [ ] **Step 6: Verify the sudo rule works**
+- [ ] **Step 6: Verify the sudo rule was written correctly**
 
 ```bash
-sudo systemctl status kopia-backup.service
+sudo -l | grep kopia-backup
 ```
 
-Expected: exits 0 (no "sorry, user charles is not allowed" error)
+Expected: output includes lines for `start`, `stop`, `restart` on `kopia-backup.service`
 
 ---
 
@@ -279,7 +279,7 @@ Expected: `active (running)`
 
 ```bash
 curl -s -X POST -c /tmp/kopia-cookies.txt \
-  -d "password=$(cat /etc/dc1/portal.env | grep PORTAL_PASSWORD | cut -d= -f2)" \
+  -d "password=$(grep PORTAL_PASSWORD /etc/dc1/portal.env | cut -d= -f2-)" \
   http://localhost:8500/login > /dev/null
 
 curl -s -X POST -b /tmp/kopia-cookies.txt \
@@ -291,11 +291,10 @@ Expected: `{"status":"started"}`
 - [ ] **Step 3: Wait for backup to complete and check the log**
 
 ```bash
-journalctl -u kopia-backup.service --no-pager | tail -5
-tail -20 /var/log/kopia-backup.log
+journalctl -u kopia-backup.service -f --no-pager
 ```
 
-Expected: log shows "COMPLETED SUCCESSFULLY" or "COMPLETED WITH FAILURES" (either is acceptable — confirms the job ran, not just that it started)
+Follow in real time — Ctrl-C once you see "COMPLETED SUCCESSFULLY" or "COMPLETED WITH FAILURES" in the output. Either is acceptable; confirms the job ran to completion, not just that it started.
 
 - [ ] **Step 4: Confirm ExecStopPost fired — all repo files owned by charles**
 
