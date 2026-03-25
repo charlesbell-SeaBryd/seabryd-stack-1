@@ -9,47 +9,121 @@
 
 `kopia-server.service` is stuck in a restart loop (165+ restarts) because its `ExecStartPre` step (`kopia repository status`) fails with `permission denied` on a file in `/mnt/backups/kopia-repo/x/n0_/`.
 
-**Root cause:** `kopia-backup.service` has no `User=` directive and therefore runs as root. When it executed on 2026-03-24 at ~12:35, it wrote at least one index blob owned by `root:root` with `600` permissions. The kopia server service runs as `User=charles` and cannot read root-owned `600` files.
+On top of that, the web UI "Backup Now" button has never worked: the portal calls `sudo systemctl start kopia-backup.service`, but `kopia-backup.service` is missing from `services.yaml` and therefore absent from the auto-generated `/etc/sudoers.d/dc1-portal`. The sudo call fails before the service is even attempted.
+
+**Root cause — ownership:** `kopia-backup.service` has no `User=` directive, so it runs as root. On 2026-03-24 at ~12:35 it wrote at least one index blob as `root:root 600`. The kopia-server service runs as `User=charles` and cannot read it.
+
+**Root cause — sudoers:** `task8-portal-service.sh` generates sudoers rules only for units listed in `/etc/dc1/services.yaml`. `kopia-backup.service` was never added to that file.
 
 **Cascade:**
 1. Root-owned blob in kopia repo → `kopia repository status` exits 1
-2. `kopia-server.service` ExecStartPre fails → service never reaches running state → restart loop
-3. `kopia-backup.service` has `After=kopia-server.service` → backup job blocked
-4. Web UI "Backup Now" button calls `POST /api/kopia/backup-now` → triggers `systemctl start kopia-backup.service` → also blocked
+2. `kopia-server.service` ExecStartPre fails → never reaches running state → restart loop
+3. `kopia-backup.service` has `After=kopia-server.service` → timer-triggered backup blocked
+4. Web UI "Backup Now" → `POST /api/kopia/backup-now` → `sudo systemctl start kopia-backup.service` → fails on missing sudoers entry (and would also fail on the service dependency even if sudoers were present)
 
 ---
 
 ## Solution
 
-**Option A selected:** fix ownership + add `User=charles` to backup service.
+### Change 1 — One-time repo ownership repair
 
-### Changes
+```
+sudo chown -R charles:charles /mnt/backups/kopia-repo/
+```
 
-1. **One-time repair** — restore uniform ownership on the kopia repository:
-   ```
-   sudo chown -R charles:charles /mnt/backups/kopia-repo/
-   ```
+Restores uniform ownership so `kopia repository status` succeeds and the server exits its restart loop.
 
-2. **`/etc/systemd/system/kopia-backup.service`** — add `User=charles` to the `[Service]` section, ensuring all future backup runs write blobs as charles and preventing recurrence.
+### Change 2 — `kopia-backup.service`: add `ExecStartPost` chown
 
-3. **Reload & restart:**
-   ```
-   sudo systemctl daemon-reload
-   sudo systemctl restart kopia-server.service
-   ```
+The backup script (`/usr/local/bin/kopia-backup.sh`) intentionally runs as root to access system directories (`/etc`, `/opt`, `/business`, `/models`, `/mnt/storage`). We keep root, but add an `ExecStartPost` that restores ownership after each run:
 
-4. **Verify** — confirm `kopia-server.service` reaches `active (running)` and the web UI Backup Now button returns `{"status": "started"}`.
+```ini
+ExecStartPost=chown -R charles:charles /mnt/backups/kopia-repo/
+```
 
-### What is not changing
+This runs as root (same as the service), so it has permission to chown. It fires after the backup completes, keeping the repo permanently readable by `charles`.
 
-- No portal code changes — `/api/kopia/backup-now` is correct.
-- No changes to `kopia-backup.timer` or the backup script.
-- No changes to `kopia-server.service` — already correctly configured with `User=charles`.
+Also add `Environment=HOME=/home/charles` so kopia can locate `~/.config/kopia/repository.config` in the minimal systemd environment. The resulting `[Service]` block:
+
+```ini
+[Service]
+Type=oneshot
+User=             # (remove / leave absent — intentionally root)
+Environment=HOME=/home/charles
+ExecStart=/usr/local/bin/kopia-backup.sh
+ExecStartPost=chown -R charles:charles /mnt/backups/kopia-repo/
+StandardOutput=append:/var/log/kopia-backup.log
+StandardError=append:/var/log/kopia-backup.log
+```
+
+### Change 3 — Add `kopia-backup` to `services.yaml`
+
+Add to the backup domain in `/etc/dc1/services.yaml`:
+
+```yaml
+  - id: kopia-backup
+    name: "Kopia Daily Backup"
+    domain: backup
+    unit: kopia-backup.service
+    port: null
+    url: null
+    description: "Daily snapshot job — triggered by timer or Backup Now button"
+    enabled_at_boot: false
+```
+
+Then re-run `task8-portal-service.sh` to regenerate `/etc/sudoers.d/dc1-portal` with the `start` permission for `kopia-backup.service`.
+
+### Change 4 — Reload and restart
+
+```
+sudo systemctl daemon-reload
+sudo systemctl restart kopia-server.service
+```
+
+Clears the restart loop and picks up the updated `kopia-backup.service` unit.
+
+### Change 5 — Add logrotate for `/var/log/kopia-backup.log`
+
+Create `/etc/logrotate.d/kopia-backup`:
+
+```
+/var/log/kopia-backup.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+}
+```
+
+### Verification
+
+1. `systemctl status kopia-server.service` → `active (running)`
+2. `kopia repository status` (as charles) → exits 0
+3. Web UI Backup Now → `POST /api/kopia/backup-now` → `{"status": "started"}`
+4. `sudo systemctl start kopia-backup.service` → exits 0, log appended to `/var/log/kopia-backup.log`
+5. After backup completes: `ls -la /mnt/backups/kopia-repo/x/n0_/` → all files owned by `charles:charles`
+
+### Note on timer catch-up
+
+`kopia-backup.timer` has `Persistent=true`. If the scheduled 02:00 window was missed while the server was in its restart loop, the timer may fire the backup immediately after `daemon-reload`. This is harmless — a spurious backup run is safe.
+
+---
+
+## What is not changing
+
+- No portal application code changes — `/api/kopia/backup-now` is correct.
+- `kopia-server.service` — already correctly configured with `User=charles`.
+- `kopia-backup.sh` script — no changes.
+- `kopia-backup.timer` — no changes.
 
 ---
 
 ## Alternatives Considered
 
-**Option B — Run everything as root:** Change `kopia-server.service` to `User=root`. No ownership conflicts, but a security regression for a process with broad filesystem access.
+**Run backup as `User=charles`:** Would break system-path backups (`/etc`, `/opt`, `/business`) that require root read access. Rejected.
 
-**Option C — Self-healing chown in backup service:** Add `ExecStartPre=chown -R charles:charles /mnt/backups/kopia-repo` to the backup service. Masks the root cause; root still writes blobs as root each run.
+**Run kopia-server as root:** Security regression for a process with broad filesystem access and a web UI. Rejected.
+
+**Periodic repair cron instead of `ExecStartPost`:** More complex, delays the fix, could miss edge cases. Rejected.
